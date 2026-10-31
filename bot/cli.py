@@ -1,0 +1,51 @@
+"""python -m bot <command>"""
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+
+from . import config
+
+
+def main(argv: list[str] | None = None) -> None:
+    config.load_dotenv()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    p = argparse.ArgumentParser(prog="bot")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    c = sub.add_parser("collect", help="주제 후보 수집")
+    c.add_argument("--only", nargs="*", help="특정 소스만")
+
+    sub.add_parser("validate", help="data/drafts 의 초안 검증")
+    sub.add_parser("notify", help="검증된 초안을 Discord 에 올림")
+    sub.add_parser("publish", help="Discord 에서 승인된 초안을 Threads 에 발행")
+    sub.add_parser("check-token", help="Threads 토큰 만료 경고")
+    sub.add_parser("status", help="초안·발행 현황")
+
+    args = p.parse_args(argv)
+    if args.cmd == "collect":
+        from .collect import collect, print_summary
+
+        print_summary(collect(args.only))
+    elif args.cmd == "validate":
+        from .drafts import validate_all
+
+        ok = validate_all()
+        sys.exit(0 if ok else 1)
+    elif args.cmd == "notify":
+        from .drafts import notify_pending
+
+        notify_pending()
+    elif args.cmd == "publish":
+        from .publish import publish_approved
+
+        publish_approved()
+    elif args.cmd == "check-token":
+        from .publish import check_token
+
+        check_token()
+    elif args.cmd == "status":
+        from .drafts import print_status
+
+        print_status()

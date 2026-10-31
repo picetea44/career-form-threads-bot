@@ -12,7 +12,7 @@ token = os.getenv("THREADS_ACCESS_TOKEN") or (sys.argv[1] if len(sys.argv) > 1 e
 if not token:
     sys.exit("THREADS_ACCESS_TOKEN 을 환경 변수나 첫 인자로 주세요.")
 r = requests.get(
-    "https://graph.threads.net/refresh_access_token",
+    "https://graph.threads.com/refresh_access_token",
     params={"grant_type": "th_refresh_token", "access_token": token},
     timeout=30,
 )

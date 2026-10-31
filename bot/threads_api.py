@@ -9,7 +9,7 @@ import requests
 from . import config
 
 log = logging.getLogger(__name__)
-API = "https://graph.threads.net/v1.0"
+API = "https://graph.threads.com/v1.0"
 
 
 class Threads:
@@ -53,7 +53,7 @@ class Threads:
     def refresh_token(self) -> dict:
         """장기 토큰 갱신 (발급 24시간 후 ~ 만료 전에만 가능). 새 토큰을 반환한다."""
         r = requests.get(
-            "https://graph.threads.net/refresh_access_token",
+            "https://graph.threads.com/refresh_access_token",
             params={"grant_type": "th_refresh_token", "access_token": self.token},
             timeout=30,
         )

@@ -45,7 +45,7 @@ DRY_RUN=true .venv/bin/python -m bot publish   # 실제 발행 없이 확인
 4. **사용자 토큰 생성기** 에서 해당 계정의 토큰 생성 → 장기 토큰(60일)이 바로 나온다.
 5. 사용자 ID 확인:
    ```bash
-   curl "https://graph.threads.net/v1.0/me?fields=id,username&access_token=<토큰>"
+   curl "https://graph.threads.com/v1.0/me?fields=id,username&access_token=<토큰>"
    ```
 6. 환경 변수: `THREADS_ACCESS_TOKEN`, `THREADS_USER_ID`, `THREADS_TOKEN_ISSUED_AT`(오늘 날짜).
 
@@ -66,6 +66,7 @@ DRY_RUN=true .venv/bin/python -m bot publish   # 실제 발행 없이 확인
 2. **네트워크 액세스**: 기본값이 "제한됨" 이라 외부 사이트에 못 나간다. 아래 도메인을 허용 목록에 추가하거나 제한을 푼다.
    ```
    discord.com
+   graph.threads.com
    graph.threads.net
    news.google.com
    gall.dcinside.com

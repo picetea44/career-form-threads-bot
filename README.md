@@ -57,10 +57,36 @@ DRY_RUN=true .venv/bin/python -m bot publish   # 실제 발행 없이 확인
 3. Discord 설정 → 고급 → 개발자 모드 켜기 → 초안 받을 채널 우클릭 → **채널 ID 복사**.
 4. 환경 변수: `DISCORD_BOT_TOKEN`, `DISCORD_CHANNEL_ID`.
 
-### 3. 클라우드 루틴 환경 변수
-루틴은 Anthropic 클라우드에서 이 저장소를 클론해 돌아간다. 위 6개 환경 변수를 https://claude.ai/code 의 클라우드 환경(프로젝트) 설정에 추가한다. 로컬 `.env` 는 클라우드에 올라가지 않는다.
+### 3. 클라우드 환경 설정 (환경 변수 + 네트워크)
+루틴은 Anthropic 클라우드에서 이 저장소를 클론해 돌아간다. 로컬 `.env` 는 클라우드에 올라가지 않는다.
 
-설정이 끝나면 https://claude.ai/code/routines 에서 두 루틴을 **활성화** 한다.
+경로: https://claude.ai/code → 입력창 왼쪽 아래 **cloud** 버튼 → **환경 선택** → **클라우드** → `cloud` 환경 편집 (또는 **새 환경**).
+
+1. **환경 변수**: 위 6개(`THREADS_ACCESS_TOKEN`, `THREADS_USER_ID`, `THREADS_TOKEN_ISSUED_AT`, `DISCORD_BOT_TOKEN`, `DISCORD_CHANNEL_ID`, `DRY_RUN=false`) 추가. 토큰은 **네트워크 시크릿** 항목에 넣어도 된다.
+2. **네트워크 액세스**: 기본값이 "제한됨" 이라 외부 사이트에 못 나간다. 아래 도메인을 허용 목록에 추가하거나 제한을 푼다.
+   ```
+   discord.com
+   graph.threads.net
+   news.google.com
+   gall.dcinside.com
+   www.fmkorea.com
+   bbs.ruliweb.com
+   pann.nate.com
+   www.instiz.net
+   pypi.org
+   files.pythonhosted.org
+   ```
+3. 환경을 새로 만들었다면 각 루틴의 고급 설정 → 클라우드 환경을 그 환경으로 바꾼다.
+
+### 4. 등록된 루틴 (2026-10-31)
+| 이름 | 시간 (KST) | 링크 |
+|---|---|---|
+| CareerForm Threads 초안 작성 | 매일 08:55 | https://claude.ai/code/routines/trig_01433kjazaXJs23BJjH2rQWW |
+| CareerForm Threads 발행 | 매일 12:30 | https://claude.ai/code/routines/trig_0118vpT33tivohj2EbwkxCpe |
+| CareerForm Threads 발행 (저녁) | 매일 19:30 | https://claude.ai/code/routines/trig_01Lo288Yaftod9VBUwdrJ9cN |
+
+루틴 폼이 스케줄 트리거를 하나만 받아서 발행은 두 개로 나눴다. 셋 다 활성 상태이며, 환경 변수가 없으면 "환경 변수 미설정" 만 보고하고 끝난다.
+설정이 끝나면 초안 루틴 페이지에서 **지금 실행** 으로 한 번 돌려 Discord 에 초안이 오는지 확인한다.
 
 ## 운영 규칙
 - 글은 사람이 ✅ 누른 것만 나간다. 승인 안 하면 아무것도 올라가지 않는다.

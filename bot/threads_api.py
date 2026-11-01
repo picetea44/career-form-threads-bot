@@ -30,15 +30,10 @@ class Threads:
     def publishing_limit(self) -> dict:
         return self._req("GET", f"/{self.user_id}/threads_publishing_limit", fields="quota_usage,config")
 
-    def publish_text(self, text: str, link: str | None = None) -> dict:
-        """컨테이너 생성 -> 발행. 반환: {"id": media_id, "permalink": ...}"""
-        params = {"media_type": "TEXT", "text": text}
-        if link:
-            params["link_attachment"] = link
+    def _publish_container(self, params: dict, tries: int) -> dict:
         container = self._req("POST", f"/{self.user_id}/threads", **params)
         cid = container["id"]
-        # 텍스트는 보통 즉시 준비되지만, 공식 권장대로 잠시 대기 후 상태 확인
-        for _ in range(10):
+        for _ in range(tries):
             status = self._req("GET", f"/{cid}", fields="status,error_message")
             if status.get("status") == "FINISHED":
                 break
@@ -46,9 +41,20 @@ class Threads:
                 raise RuntimeError(f"컨테이너 오류: {status.get('error_message')}")
             time.sleep(3)
         published = self._req("POST", f"/{self.user_id}/threads_publish", creation_id=cid)
-        media_id = published["id"]
-        info = self._req("GET", f"/{media_id}", fields="id,permalink")
-        return info
+        return self._req("GET", f"/{published['id']}", fields="id,permalink")
+
+    def publish_text(self, text: str, link: str | None = None) -> dict:
+        """텍스트 글. link 는 link_attachment 로 미리보기 카드가 붙는다. 반환: {"id", "permalink"}"""
+        params = {"media_type": "TEXT", "text": text}
+        if link:
+            params["link_attachment"] = link
+        return self._publish_container(params, tries=10)
+
+    def publish_image(self, text: str, image_url: str) -> dict:
+        """이미지 1장 + 텍스트. image_url 은 Threads 서버가 받아갈 수 있는 공개 URL (JPEG/PNG, 8MB 이하).
+        이미지 글에는 link_attachment 를 못 쓰므로 링크는 text 안에 있어야 한다."""
+        params = {"media_type": "IMAGE", "image_url": image_url, "text": text}
+        return self._publish_container(params, tries=30)
 
     def refresh_token(self) -> dict:
         """장기 토큰 갱신 (발급 24시간 후 ~ 만료 전에만 가능). 새 토큰을 반환한다."""

@@ -9,6 +9,7 @@
 - 초안 작성: 매일 09:00 KST 클라우드 루틴 (`routines/draft.md`)
 - 발행: 매일 12:30, 19:30 KST 클라우드 루틴 (`routines/publish.md`), 한 번에 1건
 - 승인: Discord 메시지에 ✅ (승인) / ❌ (폐기)
+- 이미지: 초안의 `image` 스펙을 렌더해 Discord 메시지에 첨부한다. 발행 때는 그 첨부 URL 을 Threads `image_url` 로 넘긴다 (Discord CDN 의 서명 URL 은 조회 시점 기준 약 24시간 유효, 발행 루틴은 매번 새로 조회하므로 문제없음). 이미지 글에는 `link_attachment` 를 못 붙이므로 링크는 본문 하단 줄로 노출된다.
 - 상태의 원본은 **Discord** 다. 클라우드 루틴은 main 에 push 할 수 없으므로 `data/` 는 실행 중 임시 저장소이고, 발행 루틴은 Discord 메시지 본문을 파싱해 올린다. 리액션 뜻: ✅ 승인, ❌ 폐기, 🚀 발행됨, 🗑️ 폐기 처리됨, ⚠️ 발행 오류.
 
 ## 구조
@@ -18,7 +19,8 @@
 | `bot/sources/` | 디시 실베, 에펨코 포텐, 루리웹 유머, 네이트판 랭킹, 인스티즈, 구글뉴스 RSS 수집기 |
 | `bot/collect.py` | 수집 + 취업·직장·학생 키워드 1차 필터 + 중복 제거 → `data/candidates/` |
 | `prompts/writer.md` | 톤·길이·금지 규칙. Claude 가 이걸 보고 초안을 씀 |
-| `bot/drafts.py` | 초안 형식, 검증(500자·링크·금칙어·중복), Discord 전송, Discord 메시지 → 초안 복원 |
+| `bot/drafts.py` | 초안 형식, 검증(500자·링크·금칙어·중복·이미지 스펙), Discord 전송, Discord 메시지 → 초안 복원 |
+| `bot/images.py` | 초안 이미지 렌더 (quote/list/chat/screenshot 템플릿, 1080×1350 JPEG). 폰트는 `assets/fonts/` Pretendard(OFL), 제품 스크린샷은 `assets/screenshots/` |
 | `bot/publish.py` | Discord 에서 ✅ 받은 초안을 읽어 Threads 발행 → 🚀 표시 + permalink 답글 |
 | `bot/threads_api.py`, `bot/discord_api.py` | API 래퍼 |
 | `routines/` | 클라우드 루틴에 넣는 프롬프트 원문 |
@@ -32,6 +34,7 @@ cp .env.example .env   # 값 채우기
 .venv/bin/python -m bot collect        # 후보 수집
 .venv/bin/python -m bot validate       # data/drafts/*.json 검증
 .venv/bin/python -m bot notify         # Discord 전송 (DRY_RUN 과 무관하게 항상 보냄)
+.venv/bin/python -m bot render <id>    # 초안 이미지 렌더 → data/images/<id>.jpg
 .venv/bin/python -m bot recent         # Discord 에 올라간 초안과 상태
 .venv/bin/python -m bot publish        # 승인된 초안 발행
 DRY_RUN=true .venv/bin/python -m bot publish   # Threads 발행만 생략하고 확인

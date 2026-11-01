@@ -83,6 +83,9 @@ def validate(d: dict, published_texts: list[str]) -> list[str]:
     norm = re.sub(r"\s+", "", text)[:60]
     if any(norm == re.sub(r"\s+", "", t)[:60] for t in published_texts):
         problems.append("이미 발행한 글과 시작이 같음")
+    from .images import validate_spec
+
+    problems += validate_spec(d.get("image"))
     return problems
 
 
@@ -143,6 +146,8 @@ def recent_from_discord(dc=None, limit: int = 100) -> list[dict]:
             continue
         d["discord_message_id"] = m["id"]
         d["notified_at"] = m.get("timestamp")
+        atts = m.get("attachments") or []
+        d["image_url"] = atts[0].get("url") if atts else None
         d["status"] = _status_from_reactions(dc, m)
         d["_message"] = m
         out.append(d)
@@ -176,7 +181,8 @@ def validate_all() -> bool:
             ok = False
             print(f"✗ {d['id']}: " + "; ".join(problems))
         else:
-            print(f"✓ {d['id']} ({len(full_text(d))}자) {d['topic']}")
+            img = d.get("image", {}).get("template") if d.get("image") else "이미지 없음"
+            print(f"✓ {d['id']} ({len(full_text(d))}자, {img}) {d['topic']}")
     return ok
 
 
@@ -199,7 +205,14 @@ def notify_pending() -> None:
         if d["id"] in already:
             print(f"건너뜀 {d['id']}: 이미 Discord 에 있음")
             continue
-        msg = dc.send(format_for_discord(d))
+        content = format_for_discord(d)
+        if d.get("image"):
+            from .images import image_path_for, render
+
+            img = render(d["image"], image_path_for(d["id"]))
+            msg = dc.send_file(content, img)
+        else:
+            msg = dc.send(content)
         dc.react(msg["id"], config.EMOJI_APPROVE)
         dc.react(msg["id"], config.EMOJI_REJECT)
         d["status"] = "notified"
@@ -230,7 +243,20 @@ def print_recent(limit: int = 100) -> None:
         return
     for d in items:
         first = d["text"].strip().splitlines()[0] if d["text"].strip() else ""
-        print(f"[{_STATUS_LABEL.get(d['status'], d['status'])}] {d['id']} {d['topic']} | {first}")
+        img = "🖼" if d.get("image_url") else "  "
+        print(f"[{_STATUS_LABEL.get(d['status'], d['status'])}] {img} {d['id']} {d['topic']} | {first}")
+
+
+def render_draft(draft_id: str):
+    """data/drafts/<id>.json 의 image 스펙을 렌더해 경로를 돌려준다."""
+    from .images import image_path_for, render
+
+    for d in load_all():
+        if d["id"] == draft_id:
+            if not d.get("image"):
+                raise SystemExit(f"{draft_id}: image 스펙 없음")
+            return render(d["image"], image_path_for(draft_id))
+    raise SystemExit(f"{draft_id}: data/drafts 에 없음")
 
 
 def print_status() -> None:

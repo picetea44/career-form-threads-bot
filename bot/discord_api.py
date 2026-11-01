@@ -41,6 +41,17 @@ class Discord:
     def send(self, content: str) -> dict:
         return self._req("POST", f"/channels/{self.channel_id}/messages", json={"content": content})
 
+    def send_file(self, content: str, path, filename: str | None = None) -> dict:
+        """이미지 등 파일 1개를 첨부해 보낸다. 응답의 attachments[0].url 이 공개(서명된) URL 이다."""
+        import json
+        from pathlib import Path
+
+        path = Path(path)
+        with path.open("rb") as fh:
+            files = {"files[0]": (filename or path.name, fh)}
+            data = {"payload_json": json.dumps({"content": content, "attachments": [{"id": 0, "filename": filename or path.name}]})}
+            return self._req("POST", f"/channels/{self.channel_id}/messages", data=data, files=files)
+
     def reply(self, message_id: str, content: str) -> dict:
         return self._req(
             "POST",

@@ -61,10 +61,13 @@ def publish_approved(max_posts: int = 1) -> None:
         text = full_text(d)
         link = config.PRODUCT_URL if d.get("include_link", True) else None
         if config.dry_run():
-            print(f"[DRY_RUN] 발행 생략: {d['id']}\n{text}")
+            print(f"[DRY_RUN] 발행 생략: {d['id']} (이미지 {'있음' if d.get('image_url') else '없음'})\n{text}")
             continue
         try:
-            info = Threads().publish_text(text, link=link)
+            if d.get("image_url"):
+                info = Threads().publish_image(text, d["image_url"])
+            else:
+                info = Threads().publish_text(text, link=link)
         except Exception as exc:  # noqa: BLE001
             d["status"] = "error"
             d["error"] = str(exc)

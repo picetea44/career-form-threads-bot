@@ -34,6 +34,7 @@ RULES: list[tuple[str, str, re.Pattern]] = [
     ("쉬운말", "어려운 한자어", re.compile(r"작일|익월|차주|상이(하|한|합)|용이(하|한|합)|제고(하|한|합|를)|금일|명일|금번")),
     ("피동", "이중 피동", re.compile(r"되어지|되어졌|되어진|보여지|보여졌|쓰여지|쓰여졌|만들어지|만들어졌|이루어지|이루어졌|여겨지")),
     ("1인칭", "이 계정이 겪지 않은 1인칭 경험담", re.compile(r"(^|\s)(나는|나도|내가|난 |나만|제가|저는|저도|우리 회사)")),
+    ("설교", "힘내라식 설교", re.compile(r"힘내|포기하지 마|할 수 있어요|응원")),
     ("광고", "광고 문구", re.compile(r"꿀팁|대방출|!!|\?\?")),
 ]
 
@@ -55,7 +56,7 @@ def _ending(s: str) -> str | None:
     body = re.sub(r"[.!?\"')\]]+$", "", s)
     if body.endswith("니다") or body.endswith("니까"):
         return "합니다체"
-    if body.endswith("요"):
+    if body.endswith(("요", "죠")):
         return "해요체"
     if body.endswith("다"):
         return "한다체"
@@ -80,8 +81,8 @@ def check_text(text: str) -> list[str]:
         e = _ending(s)
         if e:
             styles[e] = styles.get(e, 0) + 1
-    if "합니다체" in styles or "해요체" in styles:
-        problems.append("문체: 한다체로 통일 (" + ", ".join(f"{k} {v}" for k, v in styles.items()) + ")")
+    if "합니다체" in styles or "한다체" in styles:
+        problems.append("문체: 해요체로 통일 (" + ", ".join(f"{k} {v}" for k, v in styles.items()) + ")")
 
     # 같은 어미 3회 연속
     prev, run = None, 0

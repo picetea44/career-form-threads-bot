@@ -21,6 +21,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("notify", help="검증된 초안을 Discord 에 올림")
     sub.add_parser("publish", help="Discord 에서 승인된 초안을 Threads 에 발행")
     sub.add_parser("check-token", help="Threads 토큰 만료 경고")
+    sub.add_parser("recent", help="Discord 에 올라간 최근 초안과 상태 (중복 주제 확인용)")
     sub.add_parser("status", help="초안·발행 현황")
 
     args = p.parse_args(argv)
@@ -45,6 +46,10 @@ def main(argv: list[str] | None = None) -> None:
         from .publish import check_token
 
         check_token()
+    elif args.cmd == "recent":
+        from .drafts import print_recent
+
+        print_recent()
     elif args.cmd == "status":
         from .drafts import print_status
 

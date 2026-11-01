@@ -57,6 +57,16 @@ class Discord:
     def reactors(self, message_id: str, emoji: str) -> list[dict]:
         return self._req("GET", f"/channels/{self.channel_id}/messages/{message_id}/reactions/{quote(emoji)}", params={"limit": 100})
 
+    def my_messages(self, limit: int = 100) -> list[dict]:
+        """이 봇이 보낸 메시지만 (최신순)."""
+        me = self.me()["id"]
+        return [m for m in self.messages(limit) if m.get("author", {}).get("id") == me]
+
+    @staticmethod
+    def bot_reacted(message: dict, emoji: str) -> bool:
+        """이 봇이 emoji 를 눌렀는지 (reactions 요약의 me 플래그)."""
+        return any(r["emoji"]["name"] == emoji and r.get("me") for r in message.get("reactions", []))
+
     def human_reacted(self, message: dict, emoji: str) -> bool:
         """봇이 아닌 사람이 emoji 를 눌렀는지. 메시지의 reactions 요약으로 먼저 거른다."""
         summary = {r["emoji"]["name"]: r["count"] for r in message.get("reactions", [])}

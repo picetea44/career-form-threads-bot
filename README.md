@@ -9,6 +9,7 @@
 - 초안 작성: 매일 09:00 KST 클라우드 루틴 (`routines/draft.md`)
 - 발행: 매일 12:30, 19:30 KST 클라우드 루틴 (`routines/publish.md`), 한 번에 1건
 - 승인: Discord 메시지에 ✅ (승인) / ❌ (폐기)
+- 상태의 원본은 **Discord** 다. 클라우드 루틴은 main 에 push 할 수 없으므로 `data/` 는 실행 중 임시 저장소이고, 발행 루틴은 Discord 메시지 본문을 파싱해 올린다. 리액션 뜻: ✅ 승인, ❌ 폐기, 🚀 발행됨, 🗑️ 폐기 처리됨, ⚠️ 발행 오류.
 
 ## 구조
 
@@ -17,8 +18,8 @@
 | `bot/sources/` | 디시 실베, 에펨코 포텐, 루리웹 유머, 네이트판 랭킹, 인스티즈, 구글뉴스 RSS 수집기 |
 | `bot/collect.py` | 수집 + 취업·직장·학생 키워드 1차 필터 + 중복 제거 → `data/candidates/` |
 | `prompts/writer.md` | 톤·길이·금지 규칙. Claude 가 이걸 보고 초안을 씀 |
-| `bot/drafts.py` | 초안 형식, 검증(500자·링크·금칙어·중복), Discord 전송 |
-| `bot/publish.py` | ✅ 확인 → Threads 발행 → 🚀 표시, `data/published.json` 기록 |
+| `bot/drafts.py` | 초안 형식, 검증(500자·링크·금칙어·중복), Discord 전송, Discord 메시지 → 초안 복원 |
+| `bot/publish.py` | Discord 에서 ✅ 받은 초안을 읽어 Threads 발행 → 🚀 표시 + permalink 답글 |
 | `bot/threads_api.py`, `bot/discord_api.py` | API 래퍼 |
 | `routines/` | 클라우드 루틴에 넣는 프롬프트 원문 |
 | `scripts/refresh_token.py` | Threads 토큰 갱신 (60일 만료) |
@@ -30,9 +31,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env   # 값 채우기
 .venv/bin/python -m bot collect        # 후보 수집
 .venv/bin/python -m bot validate       # data/drafts/*.json 검증
-.venv/bin/python -m bot notify         # Discord 전송
+.venv/bin/python -m bot notify         # Discord 전송 (DRY_RUN 과 무관하게 항상 보냄)
+.venv/bin/python -m bot recent         # Discord 에 올라간 초안과 상태
 .venv/bin/python -m bot publish        # 승인된 초안 발행
-DRY_RUN=true .venv/bin/python -m bot publish   # 실제 발행 없이 확인
+DRY_RUN=true .venv/bin/python -m bot publish   # Threads 발행만 생략하고 확인
 .venv/bin/python -m pytest -q tests
 ```
 
@@ -86,8 +88,10 @@ DRY_RUN=true .venv/bin/python -m bot publish   # 실제 발행 없이 확인
 | CareerForm Threads 발행 | 매일 12:30 | https://claude.ai/code/routines/trig_0118vpT33tivohj2EbwkxCpe |
 | CareerForm Threads 발행 (저녁) | 매일 19:30 | https://claude.ai/code/routines/trig_01Lo288Yaftod9VBUwdrJ9cN |
 
-루틴 폼이 스케줄 트리거를 하나만 받아서 발행은 두 개로 나눴다. 셋 다 활성 상태이며, 환경 변수가 없으면 "환경 변수 미설정" 만 보고하고 끝난다.
-설정이 끝나면 초안 루틴 페이지에서 **지금 실행** 으로 한 번 돌려 Discord 에 초안이 오는지 확인한다.
+루틴 폼이 스케줄 트리거를 하나만 받아서 발행은 두 개로 나눴다. 지침 원문은 `routines/*.md` 이고, 바꾸면 루틴 페이지의 **지침 편집** 에 다시 붙여넣어야 한다.
+설정이 끝나면 초안 루틴 페이지에서 **지금 실행** 으로 한 번 돌려 Discord 에 초안이 오는지 확인한다. 첫 테스트는 `DRY_RUN=true` 로 두면 Discord 승인 흐름까지만 돌고 Threads 에는 올라가지 않는다. 확인 후 `false` 로 바꾼다.
+
+클라우드 세션은 자기 브랜치(`claude/...`)에만 push 할 수 있어서 루틴은 git 에 아무것도 남기지 않는다. 그래서 `data/seen.json` 도 실행마다 비어 있고, 주제 중복은 초안 루틴이 `python3 -m bot recent` 로 Discord 이력을 보고 피한다.
 
 ## 운영 규칙
 - 글은 사람이 ✅ 누른 것만 나간다. 승인 안 하면 아무것도 올라가지 않는다.

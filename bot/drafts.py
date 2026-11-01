@@ -1,4 +1,4 @@
-"""초안 파일(data/drafts/*.json) 형식, 검증, Discord 알림.
+"""초안 파일(data/drafts/*.json) 형식, 검증, Discord 알림, Discord 메시지 파싱.
 
 초안 형식:
 {
@@ -12,6 +12,10 @@
   "discord_message_id": null,
   "threads_permalink": null
 }
+
+상태의 원본은 Discord 다. 클라우드 루틴은 main 에 push 할 수 없으므로 data/ 파일은 실행 중 임시 저장소일 뿐이고,
+어떤 초안이 대기·승인·발행·폐기 상태인지는 Discord 메시지와 리액션(✅ ❌ 🚀 🗑️ ⚠️)으로 판단한다.
+그래서 Discord 메시지 본문은 `parse_discord_message` 로 다시 초안으로 복원할 수 있는 형식을 지킨다.
 """
 from __future__ import annotations
 
@@ -23,6 +27,14 @@ from pathlib import Path
 from . import config
 
 BANNED = ["자살", "씨발", "병신", "좆", "ㅅㅂ", "새끼"]  # 브랜드 계정에서 쓰지 않을 표현
+
+_LINK_LINE = f"\n\n👉 {config.PRODUCT_NAME}: {config.PRODUCT_URL}"
+_MSG_RE = re.compile(
+    r"📝 \*\*초안 `(?P<id>[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+)`\*\* — (?P<topic>[^\n]*)\n"
+    r"출처: <(?P<source_url>[^>\n]*)>\n"
+    r"```\n(?P<body>.*?)\n```",
+    re.DOTALL,
+)
 
 
 def load_all() -> list[dict]:
@@ -36,6 +48,7 @@ def load_all() -> list[dict]:
 
 def save(d: dict) -> None:
     path = Path(d.get("_path") or config.DRAFTS_DIR / f"{d['id']}.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
     clean = {k: v for k, v in d.items() if not k.startswith("_")}
     path.write_text(json.dumps(clean, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -44,7 +57,7 @@ def full_text(d: dict) -> str:
     """실제 발행될 본문. 링크는 link_attachment 로 붙이므로 본문에는 짧은 안내만 넣는다."""
     text = d["text"].rstrip()
     if d.get("include_link", True):
-        text += f"\n\n👉 {config.PRODUCT_NAME}: {config.PRODUCT_URL}"
+        text += _LINK_LINE
     return text
 
 
@@ -60,6 +73,8 @@ def validate(d: dict, published_texts: list[str]) -> list[str]:
         problems.append("본문이 너무 짧음 (40자 미만)")
     if "http" in text:
         problems.append("본문에 URL 직접 포함 금지 (include_link 로 처리)")
+    if "```" in text:
+        problems.append("본문에 ``` 포함 금지 (Discord 메시지 형식이 깨짐)")
     for w in BANNED:
         if w in text:
             problems.append(f"금지 표현: {w}")
@@ -71,10 +86,83 @@ def validate(d: dict, published_texts: list[str]) -> list[str]:
     return problems
 
 
+# ---------- Discord 메시지 <-> 초안 ----------
+
+
+def format_for_discord(d: dict) -> str:
+    body = full_text(d)
+    return (
+        f"📝 **초안 `{d['id']}`** — {d['topic']}\n"
+        f"출처: <{d.get('source_url') or '-'}>\n"
+        f"```\n{body}\n```\n"
+        f"{config.EMOJI_APPROVE} 승인 → 다음 발행 시간에 올라감  |  {config.EMOJI_REJECT} 폐기"
+    )
+
+
+def parse_discord_message(content: str) -> dict | None:
+    """format_for_discord 가 만든 메시지를 초안 dict 로 복원한다. 형식이 아니면 None."""
+    m = _MSG_RE.search(content or "")
+    if not m:
+        return None
+    body = m.group("body")
+    include_link = body.endswith(_LINK_LINE)
+    text = body[: -len(_LINK_LINE)] if include_link else body
+    return {
+        "id": m.group("id"),
+        "topic": m.group("topic").strip(),
+        "source_url": m.group("source_url"),
+        "text": text,
+        "include_link": include_link,
+    }
+
+
+def _status_from_reactions(dc, message: dict) -> str:
+    if dc.bot_reacted(message, config.EMOJI_PUBLISHED):
+        return "published"
+    if dc.bot_reacted(message, config.EMOJI_REJECTED_ACK):
+        return "rejected"
+    if dc.bot_reacted(message, config.EMOJI_ERROR):
+        return "error"
+    if dc.human_reacted(message, config.EMOJI_REJECT):
+        return "rejecting"
+    if dc.human_reacted(message, config.EMOJI_APPROVE):
+        return "approved"
+    return "notified"
+
+
+def recent_from_discord(dc=None, limit: int = 100) -> list[dict]:
+    """Discord 채널의 최근 초안 메시지를 초안 dict 목록으로 (최신순). 각 항목에 status, discord_message_id, _message 포함."""
+    if dc is None:
+        from .discord_api import Discord
+
+        dc = Discord()
+    out = []
+    for m in dc.my_messages(limit):
+        d = parse_discord_message(m.get("content", ""))
+        if not d:
+            continue
+        d["discord_message_id"] = m["id"]
+        d["notified_at"] = m.get("timestamp")
+        d["status"] = _status_from_reactions(dc, m)
+        d["_message"] = m
+        out.append(d)
+    return out
+
+
+def _discord_available() -> bool:
+    return bool(config.env("DISCORD_BOT_TOKEN") and config.env("DISCORD_CHANNEL_ID"))
+
+
 def _published_texts() -> list[str]:
+    texts: list[str] = []
     if config.PUBLISHED_FILE.exists():
-        return [p["text"] for p in json.loads(config.PUBLISHED_FILE.read_text(encoding="utf-8"))]
-    return []
+        texts += [p["text"] for p in json.loads(config.PUBLISHED_FILE.read_text(encoding="utf-8"))]
+    if _discord_available():
+        try:
+            texts += [d["text"] for d in recent_from_discord() if d["status"] == "published"]
+        except Exception as exc:  # noqa: BLE001 - 검증은 Discord 장애와 무관하게 돌아가야 한다
+            print(f"(경고) Discord 발행 이력 조회 실패, 로컬 기록만 사용: {exc}")
+    return texts
 
 
 def validate_all() -> bool:
@@ -92,32 +180,24 @@ def validate_all() -> bool:
     return ok
 
 
-def format_for_discord(d: dict) -> str:
-    body = full_text(d)
-    return (
-        f"📝 **초안 `{d['id']}`** — {d['topic']}\n"
-        f"출처: <{d.get('source_url', '-')}>\n"
-        f"```\n{body}\n```\n"
-        f"{config.EMOJI_APPROVE} 승인 → 다음 발행 시간에 올라감  |  {config.EMOJI_REJECT} 폐기"
-    )
-
-
 def notify_pending() -> None:
+    """검증된 pending 초안을 Discord 로 보낸다. DRY_RUN 은 Threads 발행에만 적용되므로 여기서는 무시한다."""
     from .discord_api import Discord
 
-    published = _published_texts()
     pending = [d for d in load_all() if d.get("status") in (None, "pending")]
     if not pending:
         print("알릴 초안 없음")
         return
     dc = Discord()
+    published = _published_texts()
+    already = {d["id"] for d in recent_from_discord(dc)}
     for d in pending:
         problems = validate(d, published)
         if problems:
             print(f"건너뜀 {d['id']}: {problems}")
             continue
-        if config.dry_run():
-            print(f"[DRY_RUN] Discord 전송 생략: {d['id']}")
+        if d["id"] in already:
+            print(f"건너뜀 {d['id']}: 이미 Discord 에 있음")
             continue
         msg = dc.send(format_for_discord(d))
         dc.react(msg["id"], config.EMOJI_APPROVE)
@@ -129,13 +209,40 @@ def notify_pending() -> None:
         print(f"Discord 전송: {d['id']} -> message {msg['id']}")
 
 
+_STATUS_LABEL = {
+    "notified": "대기",
+    "approved": "승인됨(발행 대기)",
+    "rejecting": "폐기 요청",
+    "rejected": "폐기",
+    "published": "발행됨",
+    "error": "오류",
+}
+
+
+def print_recent(limit: int = 100) -> None:
+    """Discord 에 올라간 최근 초안과 상태. 초안 루틴이 주제 중복을 피할 때 본다."""
+    if not _discord_available():
+        print("DISCORD_BOT_TOKEN / DISCORD_CHANNEL_ID 미설정: 최근 초안을 조회할 수 없음")
+        return
+    items = recent_from_discord(limit=limit)
+    if not items:
+        print("Discord 에 초안 없음")
+        return
+    for d in items:
+        first = d["text"].strip().splitlines()[0] if d["text"].strip() else ""
+        print(f"[{_STATUS_LABEL.get(d['status'], d['status'])}] {d['id']} {d['topic']} | {first}")
+
+
 def print_status() -> None:
     counts: dict[str, int] = {}
     for d in load_all():
         counts[d.get("status") or "pending"] = counts.get(d.get("status") or "pending", 0) + 1
-    print(counts or "초안 없음")
+    print("로컬 초안:", counts or "없음")
     if config.PUBLISHED_FILE.exists():
         items = json.loads(config.PUBLISHED_FILE.read_text(encoding="utf-8"))
-        print(f"발행 {len(items)}건")
+        print(f"로컬 발행 기록 {len(items)}건")
         for it in items[-5:]:
             print(f"  {it['published_at'][:10]} {it['permalink']}")
+    if _discord_available():
+        print("Discord:")
+        print_recent()

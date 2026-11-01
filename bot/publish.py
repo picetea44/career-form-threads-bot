@@ -1,4 +1,7 @@
-"""Discord 에서 ✅ 받은 초안을 하나 골라 Threads 에 발행한다."""
+"""Discord 에서 ✅ 받은 초안을 하나 골라 Threads 에 발행한다.
+
+초안의 원본은 Discord 메시지다 (drafts.recent_from_discord). 로컬 data/ 는 기록용으로만 쓴다.
+"""
 from __future__ import annotations
 
 import json
@@ -7,7 +10,7 @@ from datetime import date, datetime, timezone
 
 from . import config
 from .discord_api import Discord
-from .drafts import full_text, load_all, save
+from .drafts import full_text, recent_from_discord, save
 
 log = logging.getLogger(__name__)
 
@@ -26,55 +29,48 @@ def _record_published(d: dict, info: dict) -> None:
             "published_at": datetime.now(timezone.utc).isoformat(),
         }
     )
+    config.PUBLISHED_FILE.parent.mkdir(parents=True, exist_ok=True)
     config.PUBLISHED_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def publish_approved(max_posts: int = 1) -> None:
     dc = Discord()
-    drafts = {d["discord_message_id"]: d for d in load_all() if d.get("status") == "notified" and d.get("discord_message_id")}
+    drafts = recent_from_discord(dc)
     if not drafts:
-        print("승인 대기 중인 초안 없음")
+        print("Discord 에 초안 없음")
         return
 
-    messages = dc.messages(limit=100)
-    approved, rejected = [], []
-    for m in messages:
-        d = drafts.get(m["id"])
-        if not d:
-            continue
-        if dc.human_reacted(m, config.EMOJI_REJECT):
-            rejected.append((m, d))
-        elif dc.human_reacted(m, config.EMOJI_APPROVE):
-            approved.append((m, d))
+    rejected = [d for d in drafts if d["status"] == "rejecting"]
+    approved = [d for d in drafts if d["status"] == "approved"]
+    waiting = [d for d in drafts if d["status"] == "notified"]
 
-    for m, d in rejected:
+    for d in rejected:
+        dc.react(d["discord_message_id"], config.EMOJI_REJECTED_ACK)
         d["status"] = "rejected"
         save(d)
-        dc.react(m["id"], config.EMOJI_REJECTED_ACK)
         print(f"폐기: {d['id']}")
 
     if not approved:
-        print(f"승인된 초안 없음 (대기 {len(drafts)}개)")
+        print(f"승인된 초안 없음 (대기 {len(waiting)}개)")
         return
 
-    # 오래된 초안부터
-    approved.sort(key=lambda md: md[1]["id"])
+    approved.sort(key=lambda d: d["id"])  # 오래된 초안부터
     published = 0
-    for m, d in approved[:max_posts]:
+    for d in approved[:max_posts]:
+        mid = d["discord_message_id"]
         text = full_text(d)
         link = config.PRODUCT_URL if d.get("include_link", True) else None
         if config.dry_run():
             print(f"[DRY_RUN] 발행 생략: {d['id']}\n{text}")
             continue
         try:
-            th = Threads()
-            info = th.publish_text(text, link=link)
+            info = Threads().publish_text(text, link=link)
         except Exception as exc:  # noqa: BLE001
             d["status"] = "error"
             d["error"] = str(exc)
             save(d)
-            dc.react(m["id"], config.EMOJI_ERROR)
-            dc.reply(m["id"], f"발행 실패: {exc}")
+            dc.react(mid, config.EMOJI_ERROR)
+            dc.reply(mid, f"발행 실패: {exc}")
             print(f"실패: {d['id']}: {exc}")
             continue
         d["status"] = "published"
@@ -82,11 +78,11 @@ def publish_approved(max_posts: int = 1) -> None:
         d["published_at"] = datetime.now(timezone.utc).isoformat()
         save(d)
         _record_published(d, info)
-        dc.react(m["id"], config.EMOJI_PUBLISHED)
-        dc.reply(m["id"], f"발행 완료 {info.get('permalink')}")
+        dc.react(mid, config.EMOJI_PUBLISHED)
+        dc.reply(mid, f"발행 완료 {info.get('permalink')}")
         print(f"발행: {d['id']} -> {info.get('permalink')}")
         published += 1
-    print(f"이번 실행 발행 {published}건, 남은 승인 {max(0, len(approved) - published)}건")
+    print(f"이번 실행 발행 {published}건, 남은 승인 {max(0, len(approved) - published)}건, 대기 {len(waiting)}건")
 
 
 def check_token() -> None:
@@ -97,7 +93,7 @@ def check_token() -> None:
     age = (date.today() - date.fromisoformat(issued)).days
     msg = f"Threads 토큰 발급 후 {age}일 경과 (60일 만료)."
     print(msg)
-    if age >= config.TOKEN_WARN_AFTER_DAYS and not config.dry_run():
+    if age >= config.TOKEN_WARN_AFTER_DAYS:
         Discord().send(f"⚠️ {msg} `scripts/refresh_token.py` 로 갱신하고 환경 변수를 교체하세요.")
 
 

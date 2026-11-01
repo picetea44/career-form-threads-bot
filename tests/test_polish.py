@@ -3,24 +3,26 @@ from bot.sources.linkareer import parse_next_data
 from datetime import datetime, timedelta, timezone
 import json
 
-GOOD_INFO = """이번 주에 접수가 끝나는 신입 공채를 모아 봤어요.
+GOOD_INFO = """📍한전 체험형 인턴 450명 뽑음, 마감 11/5(수) 11시
+밤 12시 아니고 오전 11시임
 
-IBK투자증권 신입은 12월 4일까지예요.
-한국투자증권 신입은 접속 장애 때문에 11월 20일 오전 10시로 연장됐어요.
+1. 한국전력공사 2차 체험형 청년인턴
+2. 6개월 근무, 월 215만원 수준
+3. 학력 제한 없음
+4. 근무지 전국 사업소
+5. 수료하면 대졸공채 필기 가점
 
-증권사 공채는 마감 직전에 접속이 몰려서 서버가 느려진 일이 올해만 두 번 있었어요.
-지원서는 마감 전날까지 넣어 두는 게 안전해요."""
+공백기 긴 사람이 이력서 한 줄 채우기 제일 좋은 자리임"""
 
-GOOD_STORY = """면접에서 "다른 회사도 지원했죠?"에 거짓말한 지원자가 떨어졌다는 글이 올라왔어요.
+GOOD_STORY = """<면접에서 "다른 데도 지원했죠?" 받았을 때>
+여기만 지원했다고 한 사람은 떨어지고
+세 곳 진행 중이라고 한 사람은 붙었다는 글 올라옴
 
-"여기만 지원했다"고 답한 사람은 탈락했고,
-"세 곳 진행 중"이라고 답한 사람은 합격했다는 내용이에요.
+면접관이 거짓말을 알아본 게 아니라
+뻔한 답이 싫었던 거라는 댓글이 제일 많았음
+어차피 면접관도 다 지원해 본 사람이라는 말도 있고
 
-댓글은 두 갈래로 나뉘었어요.
-뻔한 답을 싫어한 거라는 쪽,
-면접관도 다 지원해 본 사람이라는 쪽.
-
-이 질문을 받으면 뭐라고 답하는 편이세요?"""
+이 질문 받으면 뭐라고 답함?"""
 
 
 def test_good_examples_pass():
@@ -38,10 +40,13 @@ def test_ai_patterns_fail():
     assert any(x.startswith("E ") for x in p)
     assert any("일반화" in x for x in check_text("요즘 취준생이라면 누구나 한 번쯤 겪는 일이다."))
     assert any("1인칭" in x for x in check_text("나도 자소서 23개를 냈다."))
-    assert any("이모지" in x for x in check_text("오늘 마감이다 🔥"))
+    assert any("이모지" in x for x in check_text("오늘 마감임 🔥"))
+    assert not any("이모지" in x for x in check_text("📍오늘 마감임"))
+    assert any("이모지" in x for x in check_text("📍오늘 마감임\n📍하나 더"))
     assert any("문체" in x for x in check_text("오늘 마감입니다."))
-    assert any("문체" in x for x in check_text("오늘 마감이다."))
-    assert not any("문체" in x for x in check_text("오늘 마감이에요. 놓치기 쉽죠."))
+    assert any("문체" in x or "해요" in x for x in check_text("오늘 마감이에요. 놓치기 쉽죠."))
+    assert not any("문체" in x or "해요" in x for x in check_text("오늘 마감임. 놓치면 끝이다."))
+    assert any("속어" in x for x in check_text("국룰임 ㅋㅋ 핵인정 ㄷㄷ"))
     assert any("설교" in x for x in check_text("다들 힘내세요."))
     assert any("긴 문장" in x for x in check_text("가" * 51 + "."))
 

@@ -19,7 +19,8 @@
 | `bot/sources/` | 링커리어 채용 목록(마감일 포함), 고용노동부 보도자료, 구글뉴스 RSS(공채, 제도, 설문), 디시 실베, 에펨코 포텐, 루리웹 유머, 네이트판 랭킹, 인스티즈 |
 | `bot/collect.py` | 수집 + 취업·직장·학생 키워드 1차 필터 + 중복 제거 → `data/candidates/` |
 | `prompts/audience.md` | 독자 분석. 취준생이 궁금해하는 것, 가려운 곳(조사 수치), 남들이 안 다루는 허점, 후보 선별 기준 5축 |
-| `prompts/writer.md` | 정보형/각색형 글 규칙, 해요체 말투, 문장 규칙(가운뎃점 금지, 번역투와 AI 어휘 금지 등), 이미지 스펙 |
+| `prompts/threads_style.md` | 실제 Threads 취업 글 분석. 공고 카드형 7~9줄 형식, 음슴체 어미, 숫자 쓰는 법, 각색형 전언체 |
+| `prompts/writer.md` | 정보형/각색형 글 규칙, 음슴체 말투, 문장 규칙(가운뎃점 금지, 번역투와 AI 어휘 금지 등), 이미지 스펙 |
 | `bot/polish.py` | 문장 규칙 검사. 우테코 테크니컬 라이팅 「문서 다듬기」 기준의 AI 문체 패턴을 봇용으로 줄인 것. validate 에서 실패로 처리 |
 | `bot/drafts.py` | 초안 형식, 검증(500자·링크·금칙어·중복·이미지 스펙), Discord 전송, Discord 메시지 → 초안 복원 |
 | `bot/images.py` | 초안 이미지 렌더 (quote/list/chat/screenshot 템플릿, 1080×1350 JPEG). 폰트는 `assets/fonts/` Pretendard(OFL), 제품 스크린샷은 `assets/screenshots/` |

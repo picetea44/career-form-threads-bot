@@ -12,7 +12,7 @@ MAX_SENTENCE = 50  # 한 문장 길이 상한 (가이드: 25자 안팎, 50자 �
 
 RULES: list[tuple[str, str, re.Pattern]] = [
     ("가운뎃점", "가운뎃점 대신 쉼표", re.compile(r"[·•ㆍ]")),
-    ("이모지", "이모지 금지", re.compile("[\U0001F300-\U0001FAFF☀-➿⭐✅❌]")),
+    ("이모지", "이모지는 첫 줄 📍 하나만", re.compile("[\U0001F300-\U0001FAFF☀-➿⭐✅❌①-⑳]")),
     ("줄표", "줄표(—)와 콜론으로 문장 끊지 않기", re.compile(r"—|：")),
     ("A 추상", "추상 표현과 비유", re.compile(
         r"여정|마주하|마주한|나아가|나아갈|입구에|손에 쥐|첫걸음|한 걸음|발걸음|발판|"
@@ -36,6 +36,7 @@ RULES: list[tuple[str, str, re.Pattern]] = [
     ("1인칭", "이 계정이 겪지 않은 1인칭 경험담", re.compile(r"(^|\s)(나는|나도|내가|난 |나만|제가|저는|저도|우리 회사)")),
     ("설교", "힘내라식 설교", re.compile(r"힘내|포기하지 마|할 수 있어요|응원")),
     ("광고", "광고 문구", re.compile(r"꿀팁|대방출|!!|\?\?")),
+    ("해요", "해요체 어미", re.compile(r"(해요|예요|에요|거든요|더라고요|세요|죠)[.!?]?(\s|$)")),
 ]
 
 
@@ -56,18 +57,26 @@ def _ending(s: str) -> str | None:
     body = re.sub(r"[.!?\"')\]]+$", "", s)
     if body.endswith("니다") or body.endswith("니까"):
         return "합니다체"
-    if body.endswith(("요", "죠")):
+    if body.endswith(("요", "죠", "세요")):
         return "해요체"
+    if body.endswith(("음", "임", "됨", "함", "뜸", "줌", "냄")):
+        return "음슴체"
     if body.endswith("다"):
-        return "한다체"
+        return "반말"
     return None
 
 
 def check_text(text: str) -> list[str]:
     """규칙 위반 목록. 비어 있으면 통과."""
     problems: list[str] = []
+    # 첫 줄 맨 앞의 📍 하나는 허용한다 (Threads 정보 글 관례)
+    body = text
+    if body.lstrip().startswith("📍"):
+        body = body.lstrip()[1:]
     for rid, desc, rx in RULES:
-        found = list(dict.fromkeys(m.group(0).strip() for m in rx.finditer(text)))
+        target = body if rid == "이모지" else text
+        found = list(dict.fromkeys(m.group(0).strip() for m in rx.finditer(target)))
+        found = [f for f in found if f]
         if found:
             problems.append(f"{rid}: {desc} ({', '.join(found[:4])})")
 
@@ -81,8 +90,12 @@ def check_text(text: str) -> list[str]:
         e = _ending(s)
         if e:
             styles[e] = styles.get(e, 0) + 1
-    if "합니다체" in styles or "한다체" in styles:
-        problems.append("문체: 해요체로 통일 (" + ", ".join(f"{k} {v}" for k, v in styles.items()) + ")")
+    if "합니다체" in styles or "해요체" in styles:
+        problems.append("문체: 음슴체 반말로 통일, 해요체와 합니다체 금지 (" + ", ".join(f"{k} {v}" for k, v in styles.items()) + ")")
+
+    slang = re.findall(r"국룰|핵인정|현타|영끌|ㄷㄷ|ㅋㅋ", text)
+    if len(slang) > 2:
+        problems.append(f"속어 과다: 글당 1~2개까지 ({', '.join(slang)})")
 
     # 같은 어미 3회 연속
     prev, run = None, 0

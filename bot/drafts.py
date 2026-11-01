@@ -84,8 +84,19 @@ def validate(d: dict, published_texts: list[str]) -> list[str]:
     if any(norm == re.sub(r"\s+", "", t)[:60] for t in published_texts):
         problems.append("이미 발행한 글과 시작이 같음")
     from .images import validate_spec
+    from .polish import check_text
 
+    problems += check_text(text)
+    if d.get("kind") not in (None, "info", "story"):
+        problems.append("kind 는 info 또는 story")
     problems += validate_spec(d.get("image"))
+    # 이미지 글자도 같은 문장 규칙
+    img = d.get("image") or {}
+    img_text = " ".join(str(x) for x in [img.get("title", ""), img.get("sub", ""), *(img.get("items") or []),
+                                         *(ln.get("text", "") for ln in (img.get("lines") or []))])
+    for pr in check_text(img_text):
+        if pr.startswith(("가운뎃점", "이모지", "H ", "A ", "E ", "J ")):
+            problems.append(f"이미지 {pr}")
     return problems
 
 

@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("notify", help="검증된 초안을 Discord 에 올림")
     sub.add_parser("publish", help="Discord 에서 승인된 초안을 Threads 에 발행")
     sub.add_parser("check-token", help="Threads 토큰 만료 경고")
+    pl = sub.add_parser("polish", help="초안 본문의 문장 규칙 검사 결과를 자세히 출력")
+    pl.add_argument("id")
     r = sub.add_parser("render", help="초안의 image 스펙을 data/images/<id>.jpg 로 렌더")
     r.add_argument("id")
     sub.add_parser("recent", help="Discord 에 올라간 최근 초안과 상태 (중복 주제 확인용)")
@@ -48,6 +50,16 @@ def main(argv: list[str] | None = None) -> None:
         from .publish import check_token
 
         check_token()
+    elif args.cmd == "polish":
+        from .drafts import load_all
+        from .polish import report
+
+        for d in load_all():
+            if d["id"] == args.id:
+                print(report(d["text"]))
+                break
+        else:
+            raise SystemExit(f"{args.id}: data/drafts 에 없음")
     elif args.cmd == "render":
         from .drafts import render_draft
 

@@ -7,10 +7,15 @@ import feedparser
 
 from .base import Item, clean
 
-QUERIES = ["신입 채용", "취업준비생", "직장인 설문", "대학생 취업", "이직", "자소서", "채용 공고 마감"]
+# 정보형(공채, 마감, 제도)과 각색형(설문, 사례) 후보를 같이 모은다.
+QUERIES = [
+    "공채 마감", "신입 공채", "채용 공고", "채용 일정", "인턴 모집",
+    "청년 취업 지원", "국민취업지원제도", "청년 일자리 정책", "채용박람회",
+    "취업준비생", "직장인 설문", "대학생 취업", "이직", "자소서",
+]
 
 
-def fetch(per_query: int = 8) -> list[Item]:
+def fetch(per_query: int = 6) -> list[Item]:
     items: list[Item] = []
     for q in QUERIES:
         url = f"https://news.google.com/rss/search?q={quote(q)}&hl=ko&gl=KR&ceid=KR:ko"
@@ -21,7 +26,12 @@ def fetch(per_query: int = 8) -> list[Item]:
                     source="google_news",
                     title=clean(entry.get("title", "")),
                     url=entry.get("link", ""),
-                    snippet=clean(getattr(entry, "source", {}).get("title", "")) if hasattr(entry, "source") else "",
+                    snippet=" | ".join(
+                        x for x in [
+                            clean(getattr(entry, "source", {}).get("title", "")) if hasattr(entry, "source") else "",
+                            f"기사 {entry.get('published', '')[:16]}" if entry.get("published") else "",
+                        ] if x
+                    ),
                     score=0,
                     tags=["뉴스", q],
                 )

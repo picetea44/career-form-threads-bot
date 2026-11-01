@@ -1,6 +1,6 @@
 # career-form-threads-bot
 
-취업·직장·학생 주제를 커뮤니티·뉴스에서 모아 CareerForm 톤으로 Threads 글 초안을 쓰고, Discord 에서 승인된 것만 Threads 에 올리는 자동화.
+취업 정보(공채 마감, 정책, 채용 시장 소식)를 매일 모아 정리하고, 커뮤니티와 뉴스에서 화제가 된 취업 이야기를 각색해 Threads 글 초안을 쓰고, Discord 에서 승인된 것만 Threads 에 올리는 자동화.
 
 ```
 수집(커뮤니티/뉴스) → Claude 가 초안 작성 → Discord 로 전송 → 사람이 ✅ → Threads 발행 (링크 첨부)
@@ -16,9 +16,10 @@
 
 | 경로 | 역할 |
 |---|---|
-| `bot/sources/` | 디시 실베, 에펨코 포텐, 루리웹 유머, 네이트판 랭킹, 인스티즈, 구글뉴스 RSS 수집기 |
+| `bot/sources/` | 링커리어 채용 목록(마감일 포함), 고용노동부 보도자료, 구글뉴스 RSS(공채, 제도, 설문), 디시 실베, 에펨코 포텐, 루리웹 유머, 네이트판 랭킹, 인스티즈 |
 | `bot/collect.py` | 수집 + 취업·직장·학생 키워드 1차 필터 + 중복 제거 → `data/candidates/` |
-| `prompts/writer.md` | 톤·길이·금지 규칙. Claude 가 이걸 보고 초안을 씀 |
+| `prompts/writer.md` | 정보형/각색형 글 규칙, 문장 규칙(가운뎃점 금지, 번역투와 AI 어휘 금지 등), 이미지 스펙 |
+| `bot/polish.py` | 문장 규칙 검사. 우테코 테크니컬 라이팅 「문서 다듬기」 기준의 AI 문체 패턴을 봇용으로 줄인 것. validate 에서 실패로 처리 |
 | `bot/drafts.py` | 초안 형식, 검증(500자·링크·금칙어·중복·이미지 스펙), Discord 전송, Discord 메시지 → 초안 복원 |
 | `bot/images.py` | 초안 이미지 렌더 (quote/list/chat/screenshot 템플릿, 1080×1350 JPEG). 폰트는 `assets/fonts/` Pretendard(OFL), 제품 스크린샷은 `assets/screenshots/` |
 | `bot/publish.py` | Discord 에서 ✅ 받은 초안을 읽어 Threads 발행 → 🚀 표시 + permalink 답글 |

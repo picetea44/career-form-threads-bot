@@ -94,6 +94,7 @@ DRY_RUN=true .venv/bin/python -m bot publish   # Threads 발행만 생략하고 
 루틴 폼이 스케줄 트리거를 하나만 받아서 발행은 두 개로 나눴다. 지침 원문은 `routines/*.md` 이고, 바꾸면 루틴 페이지의 **지침 편집** 에 다시 붙여넣어야 한다.
 설정이 끝나면 초안 루틴 페이지에서 **지금 실행** 으로 한 번 돌려 Discord 에 초안이 오는지 확인한다. 첫 테스트는 `DRY_RUN=true` 로 두면 Discord 승인 흐름까지만 돌고 Threads 에는 올라가지 않는다. 확인 후 `false` 로 바꾼다.
 
+클라우드 환경의 시스템 Pillow 는 깨져 있어서 초안 루틴은 `pip install --ignore-installed pillow` 를 먼저 한다.
 클라우드 세션은 자기 브랜치(`claude/...`)에만 push 할 수 있어서 루틴은 git 에 아무것도 남기지 않는다. 그래서 `data/seen.json` 도 실행마다 비어 있고, 주제 중복은 초안 루틴이 `python3 -m bot recent` 로 Discord 이력을 보고 피한다.
 
 ## 운영 규칙

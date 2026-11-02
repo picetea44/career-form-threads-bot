@@ -14,10 +14,8 @@ PROMPTS_DIR = ROOT / "prompts"
 
 # 홍보 대상 제품
 PRODUCT_NAME = "CareerForm"
-PRODUCT_URL = (
-    "https://chromewebstore.google.com/detail/career-form/"
-    "lneeceajpkjfffibjoajdkfelhoojbam?hl=ko&utm_source=threads"
-)
+# 랜딩 페이지 (2026-11-02 부터). 크롬 웹스토어 링크는 랜딩 페이지 안에 있다.
+PRODUCT_URL = "https://careerform-drab.vercel.app/?utm_source=threads"
 PRODUCT_ONE_LINER = "한 번 저장한 이력서로 반복되는 입사지원 양식을 자동 입력하는 크롬 확장"
 
 # 글 규칙

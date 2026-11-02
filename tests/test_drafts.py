@@ -117,3 +117,16 @@ def test_recent_from_discord_status():
         "2026-01-01-4": "published",
         "2026-01-01-5": "rejected",
     }
+
+
+def test_parse_old_store_link_line():
+    """예전 메시지(크롬 웹스토어 링크)도 링크 줄로 인식해 본문에서 떼어낸다."""
+    from bot.drafts import parse_discord_message
+
+    old = (
+        "📝 **초안 `2026-11-01-9`** — 주제\n출처: <https://x>\n```\n본문 첫 줄\n둘째 줄"
+        "\n\n👉 CareerForm: https://chromewebstore.google.com/detail/career-form/abc?hl=ko&utm_source=threads\n```"
+    )
+    d = parse_discord_message(old)
+    assert d["include_link"] is True
+    assert d["text"] == "본문 첫 줄\n둘째 줄"

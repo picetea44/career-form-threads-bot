@@ -29,6 +29,7 @@ from . import config
 BANNED = ["자살", "씨발", "병신", "좆", "ㅅㅂ", "새끼"]  # 브랜드 계정에서 쓰지 않을 표현
 
 _LINK_LINE = f"\n\n👉 {config.PRODUCT_NAME}: {config.PRODUCT_URL}"
+_LINK_TAIL_RE = re.compile(r"\n\n👉 " + re.escape(config.PRODUCT_NAME) + r": https?://\S+$")
 _MSG_RE = re.compile(
     r"📝 \*\*초안 `(?P<id>[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+)`\*\* — (?P<topic>[^\n]*)\n"
     r"출처: <(?P<source_url>[^>\n]*)>\n"
@@ -119,8 +120,10 @@ def parse_discord_message(content: str) -> dict | None:
     if not m:
         return None
     body = m.group("body")
-    include_link = body.endswith(_LINK_LINE)
-    text = body[: -len(_LINK_LINE)] if include_link else body
+    # 링크 줄은 URL 이 바뀌어도(스토어 → 랜딩 페이지) 인식해야 한다. 발행 때는 현재 PRODUCT_URL 로 다시 붙인다.
+    lm = _LINK_TAIL_RE.search(body)
+    include_link = lm is not None
+    text = body[: lm.start()] if lm else body
     return {
         "id": m.group("id"),
         "topic": m.group("topic").strip(),

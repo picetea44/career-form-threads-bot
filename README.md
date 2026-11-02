@@ -29,6 +29,8 @@
 | `routines/` | 클라우드 루틴에 넣는 프롬프트 원문 |
 | `scripts/refresh_token.py` | Threads 토큰 갱신 (60일 만료) |
 
+글 하단 링크는 `bot/config.py` 의 `PRODUCT_URL` 이다. 2026-11-02 부터 랜딩 페이지 https://careerform-drab.vercel.app/ (utm_source=threads) 를 쓴다. 바꾸면 이후 발행분부터 적용되고, 이미 Discord 에 올라간 초안도 발행 시점의 링크로 나간다.
+
 ## 로컬 실행
 
 ```bash

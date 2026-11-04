@@ -10,7 +10,7 @@
 - 갱신 + 발행: 매일 08:30, 12:30, 18:30, 22:30 KST 클라우드 루틴 (`routines/publish.md`). 발행 전에 공고와 급한 뉴스를 짧게 다시 모아 급한 것이 있으면 초안 1건을 더 보내고, 승인된 초안 1건을 올린다. 하루 최대 4건
 - 승인: Discord 메시지에 ✅ (승인) / ❌ (폐기). 사람이 하는 일은 이것뿐이다
 - 자동 폐기: 발행 루틴이 `deadline` 이 지난 초안과 작성 후 3일 지난 정보형 초안을 🗑️ 로 폐기한다 (대기 중이든 승인됐든). 승인된 초안의 출처가 404 면 같이 폐기
-- 링크: 발행한 **모든 글**에 발행 직후 "👉 CareerForm: <랜딩 페이지>" 답글을 단다 (`THREADS_REPLY_LINK`, 기본 켜짐, 앱 권한 `threads_manage_replies` 필요). 본문 링크는 하루 1건(`BODY_LINK_PER_DAY`)만, `include_link: true` 인 초안 중 그날 첫 발행분에 들어간다
+- 링크: 발행한 **모든 글**에 발행 직후 "<한 줄 문구> 👉 <랜딩 페이지>" 답글을 단다. 문구는 `bot/config.py` 의 `REPLY_TEXTS` 5개를 발행 순서대로 돌려 쓰고(기준: Discord 의 최근 "발행 완료" 답글 수), 환경 변수 `THREADS_REPLY_TEXT`(`|||` 구분) 로 덮어쓸 수 있다 (`THREADS_REPLY_LINK`, 기본 켜짐, 앱 권한 `threads_manage_replies` 필요). 본문 링크는 하루 1건(`BODY_LINK_PER_DAY`)만, `include_link: true` 인 초안 중 그날 첫 발행분에 들어간다
 - 이미지: 초안의 `image` 스펙을 렌더해 Discord 메시지에 첨부한다. 발행 때는 그 첨부 URL 을 Threads `image_url` 로 넘긴다 (Discord CDN 의 서명 URL 은 조회 시점 기준 약 24시간 유효, 발행 루틴은 매번 새로 조회하므로 문제없음). 이미지 글에는 `link_attachment` 를 못 붙이므로 링크는 본문 하단 줄로 노출된다.
 - 상태의 원본은 **Discord** 다. 클라우드 루틴은 main 에 push 할 수 없으므로 `data/` 는 실행 중 임시 저장소이고, 발행 루틴은 Discord 메시지 본문을 파싱해 올린다. 리액션 뜻: ✅ 승인, ❌ 폐기, 🚀 발행됨, 🗑️ 폐기 처리됨, ⚠️ 발행 오류.
 

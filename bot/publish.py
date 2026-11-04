@@ -21,7 +21,7 @@ from .drafts import KST, full_text, recent_from_discord, save, stale_reason
 
 log = logging.getLogger(__name__)
 PUBLISHED_PREFIX = "발행 완료 "
-BODY_LINK_MARK = "(링크: 본문)"
+BODY_LINK_MARK = "(링크: 본문"  # "(링크: 본문)" 과 "(링크: 본문+답글 ...)" 둘 다 잡는다
 
 
 def _record_published(d: dict, info: dict) -> None:
@@ -66,6 +66,11 @@ def body_links_today(dc: Discord, today: date | None = None) -> int:
         if ts and datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(KST).date() == today:
             n += 1
     return n
+
+
+def published_count(dc: Discord) -> int:
+    """최근 발행 완료 답글 수. 링크 답글 문구를 돌려 쓰는 기준이다."""
+    return sum(1 for m in dc.my_messages(100) if (m.get("content") or "").startswith(PUBLISHED_PREFIX))
 
 
 def _discard(dc: Discord, d: dict, reason: str) -> None:
@@ -116,6 +121,7 @@ def publish_approved(max_posts: int = 1) -> None:
         print(f"승인된 초안 없음 (대기 {len(waiting)}개)")
         return
 
+    reply_index = published_count(dc)
     links_today = body_links_today(dc)
     published = 0
     for d in approved[:max_posts]:
@@ -142,11 +148,14 @@ def publish_approved(max_posts: int = 1) -> None:
         if body_link:
             links_today += 1
         if config.reply_link():
-            # 모든 글에 링크 답글을 단다 (본문에 링크가 있어도). 앱 권한 threads_manage_replies 필요.
+            # 모든 글에 링크 답글을 단다 (본문에 링크가 있어도). 문구는 발행 순서대로 돌려 쓴다. 앱 권한 threads_manage_replies 필요.
+            n_texts = len(config.reply_texts())
             try:
-                Threads().publish_reply(f"👉 {config.PRODUCT_NAME}: {config.PRODUCT_URL}", info["id"])
+                Threads().publish_reply(config.reply_text(reply_index), info["id"])
+                link_how = ("본문+" if body_link else "") + f"답글 {reply_index % n_texts + 1}/{n_texts}"
             except Exception as exc:  # noqa: BLE001 - 답글 실패는 발행 실패가 아니다
                 link_how = ("본문, " if body_link else "") + f"답글 실패: {str(exc)[:120]}"
+            reply_index += 1
         d["status"] = "published"
         d["threads_permalink"] = info.get("permalink")
         d["published_at"] = datetime.now(timezone.utc).isoformat()

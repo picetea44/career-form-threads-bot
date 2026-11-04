@@ -17,6 +17,15 @@ PRODUCT_NAME = "CareerForm"
 # 랜딩 페이지 (2026-11-02 부터). 크롬 웹스토어 링크는 랜딩 페이지 안에 있다.
 PRODUCT_URL = "https://careerform-drab.vercel.app/?utm_source=threads"
 PRODUCT_ONE_LINER = "한 번 저장한 이력서로 반복되는 입사지원 양식을 자동 입력하는 크롬 확장"
+# 발행한 글마다 다는 링크 답글. 발행 순서대로 돌려 쓴다. {url} 자리에 PRODUCT_URL 이 들어간다.
+# THREADS_REPLY_TEXT 로 바꿀 수 있다 (문구 사이는 |||, 줄바꿈은 \n).
+REPLY_TEXTS = [
+    "매번 반복되는 이력서 기입 한방에 해결하고 싶다면?!\n👉 {url}",
+    "지원할 때마다 같은 내용 또 쓰고 있다면?!\n👉 {url}",
+    "이력서 한 번 저장해두면 지원서 빈칸은 자동으로 채워짐\n👉 {url}",
+    "학력 경력 자격증 복붙 그만하고 싶은 사람?!\n👉 {url}",
+    "지원서 작성 시간 줄이고 공고 하나 더 보자\n👉 {url}",
+]
 
 # 글 규칙
 THREADS_MAX_CHARS = 500
@@ -46,6 +55,19 @@ def env(name: str, default: str | None = None, required: bool = False) -> str:
 def reply_link() -> bool:
     """발행한 모든 글에 제품 링크 답글을 달지 (기본 켜짐). 앱에 threads_manage_replies 권한이 있어야 한다."""
     return os.getenv("THREADS_REPLY_LINK", "true").lower() in {"1", "true", "yes"}
+
+
+def reply_texts() -> list[str]:
+    """링크 답글 문구 목록. 환경 변수 THREADS_REPLY_TEXT 가 있으면 ||| 로 나눠 쓴다 ({url} 치환, 문자 그대로의 \\n 은 줄바꿈)."""
+    raw = os.getenv("THREADS_REPLY_TEXT") or "|||".join(REPLY_TEXTS)
+    texts = [t.replace("\\n", "\n").replace("{url}", PRODUCT_URL).strip() for t in raw.split("|||")]
+    return [t for t in texts if t]
+
+
+def reply_text(index: int = 0) -> str:
+    """index 번째(순환) 링크 답글 본문."""
+    texts = reply_texts()
+    return texts[index % len(texts)]
 
 
 def dry_run() -> bool:

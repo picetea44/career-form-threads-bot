@@ -5,7 +5,7 @@
 발행 전에 세 가지를 확인한다. 사람은 ✅/❌ 만 누르므로 오래된 글을 걸러내는 일은 여기서 한다.
 1. 마감이 지난 초안, 작성 후 STALE_DAYS 가 지난 정보형 초안은 🗑️ 로 폐기한다 (대기 중인 것도 같이).
 2. 출처 URL 이 사라졌으면(404/410) 폐기한다.
-3. 본문 링크는 하루 BODY_LINK_PER_DAY 건까지만. 그 뒤로는 링크 없이 올리고, THREADS_REPLY_LINK 가 켜져 있으면 답글로 단다.
+3. 본문 링크는 하루 BODY_LINK_PER_DAY 건까지만. 링크 답글은 모든 글에 단다 (THREADS_REPLY_LINK, 기본 켜짐).
 """
 from __future__ import annotations
 
@@ -122,7 +122,7 @@ def publish_approved(max_posts: int = 1) -> None:
         mid = d["discord_message_id"]
         body_link = bool(d.get("include_link", True)) and links_today < config.BODY_LINK_PER_DAY
         text = full_text(d, link=body_link)
-        link_how = "본문" if body_link else ("답글" if config.reply_link() else "없음")
+        link_how = ("본문+" if body_link else "") + ("답글" if config.reply_link() else "없음")
         if config.dry_run():
             print(f"[DRY_RUN] 발행 생략: {d['id']} (이미지 {'있음' if d.get('image_url') else '없음'}, 링크 {link_how})\n{text}")
             continue
@@ -141,11 +141,12 @@ def publish_approved(max_posts: int = 1) -> None:
             continue
         if body_link:
             links_today += 1
-        elif config.reply_link():
+        if config.reply_link():
+            # 모든 글에 링크 답글을 단다 (본문에 링크가 있어도). 앱 권한 threads_manage_replies 필요.
             try:
                 Threads().publish_reply(f"👉 {config.PRODUCT_NAME}: {config.PRODUCT_URL}", info["id"])
             except Exception as exc:  # noqa: BLE001 - 답글 실패는 발행 실패가 아니다
-                link_how = f"답글 실패: {str(exc)[:120]}"
+                link_how = ("본문, " if body_link else "") + f"답글 실패: {str(exc)[:120]}"
         d["status"] = "published"
         d["threads_permalink"] = info.get("permalink")
         d["published_at"] = datetime.now(timezone.utc).isoformat()

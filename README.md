@@ -10,7 +10,7 @@
 - 갱신 + 발행: 매일 08:30, 12:30, 18:30, 22:30 KST 클라우드 루틴 (`routines/publish.md`). 발행 전에 공고와 급한 뉴스를 짧게 다시 모아 급한 것이 있으면 초안 1건을 더 보내고, 승인된 초안 1건을 올린다. 하루 최대 4건
 - 승인: Discord 메시지에 ✅ (승인) / ❌ (폐기). 사람이 하는 일은 이것뿐이다
 - 자동 폐기: 발행 루틴이 `deadline` 이 지난 초안과 작성 후 3일 지난 정보형 초안을 🗑️ 로 폐기한다 (대기 중이든 승인됐든). 승인된 초안의 출처가 404 면 같이 폐기
-- 링크: 본문 링크는 하루 1건(`BODY_LINK_PER_DAY`)만. `include_link: true` 인 초안 중 그날 첫 발행분에 들어가고, 나머지는 링크 없이 나간다. 앱에 `threads_manage_replies` 권한을 추가하고 토큰을 다시 만들면 `THREADS_REPLY_LINK=true` 로 나머지 글에 답글 링크를 달 수 있다
+- 링크: 발행한 **모든 글**에 발행 직후 "👉 CareerForm: <랜딩 페이지>" 답글을 단다 (`THREADS_REPLY_LINK`, 기본 켜짐, 앱 권한 `threads_manage_replies` 필요). 본문 링크는 하루 1건(`BODY_LINK_PER_DAY`)만, `include_link: true` 인 초안 중 그날 첫 발행분에 들어간다
 - 이미지: 초안의 `image` 스펙을 렌더해 Discord 메시지에 첨부한다. 발행 때는 그 첨부 URL 을 Threads `image_url` 로 넘긴다 (Discord CDN 의 서명 URL 은 조회 시점 기준 약 24시간 유효, 발행 루틴은 매번 새로 조회하므로 문제없음). 이미지 글에는 `link_attachment` 를 못 붙이므로 링크는 본문 하단 줄로 노출된다.
 - 상태의 원본은 **Discord** 다. 클라우드 루틴은 main 에 push 할 수 없으므로 `data/` 는 실행 중 임시 저장소이고, 발행 루틴은 Discord 메시지 본문을 파싱해 올린다. 리액션 뜻: ✅ 승인, ❌ 폐기, 🚀 발행됨, 🗑️ 폐기 처리됨, ⚠️ 발행 오류.
 
@@ -53,7 +53,7 @@ DRY_RUN=true .venv/bin/python -m bot publish   # Threads 발행만 생략하고 
 
 ### 1. Threads API 토큰
 1. https://developers.facebook.com/apps → 앱 만들기 → 사용 사례에서 **Threads API** 선택.
-2. 앱 대시보드 → 사용 사례 → Threads API → **설정** → 권한에 `threads_basic`, `threads_content_publish` 추가.
+2. 앱 대시보드 → 사용 사례 → Threads API → **설정** → 권한에 `threads_basic`, `threads_content_publish`, `threads_manage_replies`(링크 답글용) 추가.
 3. 같은 화면 아래 **Threads 테스터** 에 글을 올릴 Threads 계정을 추가하고, Threads 앱 → 설정 → 계정 → 웹사이트 권한 → 초대 수락.
 4. **사용자 토큰 생성기** 에서 해당 계정의 토큰 생성 → 장기 토큰(60일)이 바로 나온다.
 5. 사용자 ID 확인:
@@ -108,7 +108,7 @@ DRY_RUN=true .venv/bin/python -m bot publish   # Threads 발행만 생략하고 
 ## 운영 규칙
 - 글은 사람이 ✅ 누른 것만 나간다. 승인 안 하면 아무것도 올라가지 않는다.
 - 하루 최대 4건, 08:30·12:30·18:30·22:30 KST, 실행당 1건. 더 늘리려면 루틴 cron 에 시각을 추가한다. 5건을 넘기면 같은 계정의 반복 글로 스팸 판정 위험이 커진다.
-- 본문 링크는 하루 1건(`BODY_LINK_PER_DAY`). 초안의 `include_link` 가 true 인 글만 후보이고, 나머지는 링크 없이 나간다.
+- 링크 답글은 모든 글에 단다. 본문 링크는 하루 1건(`BODY_LINK_PER_DAY`), 초안의 `include_link` 가 true 인 글만 후보.
 - 초안은 `deadline` 이 지나거나 작성 후 3일(`STALE_DAYS`)이 지나면 발행 루틴이 자동 폐기한다. 각색형(story)은 날짜 제한이 없다.
 - Threads 토큰은 60일 만료. 50일째부터 Discord 에 경고가 온다. `scripts/refresh_token.py` 로 갱신 후 환경 변수 교체.
 - 커뮤니티 사이트 구조가 바뀌면 해당 수집기가 0건을 반환한다. 구글뉴스 RSS 는 항상 동작하므로 초안 생성은 멈추지 않는다.

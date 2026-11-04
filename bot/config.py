@@ -44,8 +44,8 @@ def env(name: str, default: str | None = None, required: bool = False) -> str:
 
 
 def reply_link() -> bool:
-    """본문에 링크를 못 넣은 글에 답글로 링크를 달지. 앱에 threads_manage_replies 권한이 있어야 한다."""
-    return os.getenv("THREADS_REPLY_LINK", "false").lower() in {"1", "true", "yes"}
+    """발행한 모든 글에 제품 링크 답글을 달지 (기본 켜짐). 앱에 threads_manage_replies 권한이 있어야 한다."""
+    return os.getenv("THREADS_REPLY_LINK", "true").lower() in {"1", "true", "yes"}
 
 
 def dry_run() -> bool:

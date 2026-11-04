@@ -67,7 +67,8 @@ def stale_reason(d: dict, now: datetime | None = None) -> str | None:
     if dl and dl < now:
         return f"마감({d['deadline']}) 지남"
     made = draft_date(d)
-    if d.get("kind") == "info" and made and (now.date() - made).days > config.STALE_DAYS:
+    # kind 가 없는 옛 형식 메시지도 정보형으로 본다 (각색형만 날짜 제한이 없다)
+    if d.get("kind") in ("info", None) and made and (now.date() - made).days > config.STALE_DAYS:
         return f"정보형 초안 작성 후 {config.STALE_DAYS}일 지남"
     return None
 

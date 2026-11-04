@@ -33,6 +33,7 @@ def test_stale_reason():
     assert "지남" in stale_reason(draft(), NOW + timedelta(days=1))
     assert "3일" in stale_reason(draft(deadline=None), NOW + timedelta(days=4))
     assert stale_reason(draft(kind="story", deadline=None), NOW + timedelta(days=30)) is None
+    assert "3일" in stale_reason(draft(kind=None, deadline=None), NOW + timedelta(days=4))  # 옛 형식 메시지
 
 
 def test_validate_deadline_and_relative_dates():

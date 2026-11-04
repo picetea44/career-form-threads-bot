@@ -16,6 +16,8 @@ def main(argv: list[str] | None = None) -> None:
 
     c = sub.add_parser("collect", help="주제 후보 수집")
     c.add_argument("--only", nargs="*", help="특정 소스만")
+    c.add_argument("--mode", choices=["daily", "update"], default="daily",
+                   help="daily: 아침 초안용 전체 수집, update: 발행 전 갱신(공고·보도자료·급한 뉴스만)")
 
     sub.add_parser("validate", help="data/drafts 의 초안 검증")
     sub.add_parser("notify", help="검증된 초안을 Discord 에 올림")
@@ -32,7 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "collect":
         from .collect import collect, print_summary
 
-        print_summary(collect(args.only))
+        print_summary(collect(args.only, mode=args.mode))
     elif args.cmd == "validate":
         from .drafts import validate_all
 

@@ -56,6 +56,11 @@ class Threads:
         params = {"media_type": "IMAGE", "image_url": image_url, "text": text}
         return self._publish_container(params, tries=30)
 
+    def publish_reply(self, text: str, reply_to_id: str) -> dict:
+        """내 글에 다는 텍스트 답글. 앱 권한 threads_manage_replies 가 필요하다."""
+        params = {"media_type": "TEXT", "text": text, "reply_to_id": reply_to_id}
+        return self._publish_container(params, tries=10)
+
     def refresh_token(self) -> dict:
         """장기 토큰 갱신 (발급 24시간 후 ~ 만료 전에만 가능). 새 토큰을 반환한다."""
         r = requests.get(

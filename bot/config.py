@@ -20,8 +20,11 @@ PRODUCT_ONE_LINER = "한 번 저장한 이력서로 반복되는 입사지원 �
 
 # 글 규칙
 THREADS_MAX_CHARS = 500
-LINK_EVERY_N_POSTS = int(os.getenv("LINK_EVERY_N_POSTS", "1"))  # 1이면 모든 글에 링크
 DRAFTS_PER_RUN = int(os.getenv("DRAFTS_PER_RUN", "4"))
+# 본문에 제품 링크를 넣는 글은 하루 이 수까지. 나머지는 링크 없이 나간다 (외부 링크 반복은 노출·스팸 판정에 불리).
+BODY_LINK_PER_DAY = int(os.getenv("BODY_LINK_PER_DAY", "1"))
+# 정보형 초안은 작성 후 이 일수가 지나면 발행하지 않고 폐기한다 (마감일이 없는 정보도 오래되면 틀린다)
+STALE_DAYS = int(os.getenv("STALE_DAYS", "3"))
 
 # 승인 이모지
 EMOJI_APPROVE = "✅"
@@ -38,6 +41,11 @@ def env(name: str, default: str | None = None, required: bool = False) -> str:
     if required and not value:
         raise SystemExit(f"환경 변수 {name} 가 비어 있습니다. .env.example 을 참고해 설정하세요.")
     return value or ""
+
+
+def reply_link() -> bool:
+    """본문에 링크를 못 넣은 글에 답글로 링크를 달지. 앱에 threads_manage_replies 권한이 있어야 한다."""
+    return os.getenv("THREADS_REPLY_LINK", "false").lower() in {"1", "true", "yes"}
 
 
 def dry_run() -> bool:

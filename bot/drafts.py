@@ -7,7 +7,9 @@
   "topic": "한 줄 주제",
   "source_url": "주제를 얻은 글 URL",
   "text": "Threads 본문 (링크 제외)",
-  "include_link": true,
+  "kind": "info | story",
+  "deadline": "2026-11-08 23:59",   # 글이 기대는 가장 이른 마감 (KST). 지나면 발행하지 않는다. 없으면 생략
+  "include_link": true,              # 제품과 직접 닿는 글만 true. 본문 링크는 하루 BODY_LINK_PER_DAY 건까지
   "status": "pending | notified | approved | published | rejected | error",
   "discord_message_id": null,
   "threads_permalink": null
@@ -21,7 +23,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import config
@@ -33,9 +35,41 @@ _LINK_TAIL_RE = re.compile(r"\n\n👉 " + re.escape(config.PRODUCT_NAME) + r": h
 _MSG_RE = re.compile(
     r"📝 \*\*초안 `(?P<id>[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+)`\*\* — (?P<topic>[^\n]*)\n"
     r"출처: <(?P<source_url>[^>\n]*)>\n"
+    r"(?:종류: (?P<kind>info|story)(?: \| 마감: (?P<deadline>[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}))?\n)?"
     r"```\n(?P<body>.*?)\n```",
     re.DOTALL,
 )
+KST = timezone(timedelta(hours=9))
+DEADLINE_FMT = "%Y-%m-%d %H:%M"
+_RELATIVE_DATE_RE = re.compile(r"D-\d|D-day|오늘 마감|내일 마감|이번 주|다음 주|이번 달|다음 달|모레")
+
+
+def parse_deadline(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value.strip(), DEADLINE_FMT).replace(tzinfo=KST)
+    except ValueError:
+        return None
+
+
+def draft_date(d: dict) -> date | None:
+    try:
+        return date.fromisoformat(d["id"][:10])
+    except (KeyError, ValueError):
+        return None
+
+
+def stale_reason(d: dict, now: datetime | None = None) -> str | None:
+    """발행하면 안 되는 이유. 마감이 지났거나, 정보형인데 작성 후 STALE_DAYS 가 지났으면 폐기 대상."""
+    now = now or datetime.now(KST)
+    dl = parse_deadline(d.get("deadline"))
+    if dl and dl < now:
+        return f"마감({d['deadline']}) 지남"
+    made = draft_date(d)
+    if d.get("kind") == "info" and made and (now.date() - made).days > config.STALE_DAYS:
+        return f"정보형 초안 작성 후 {config.STALE_DAYS}일 지남"
+    return None
 
 
 def load_all() -> list[dict]:
@@ -54,10 +88,10 @@ def save(d: dict) -> None:
     path.write_text(json.dumps(clean, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def full_text(d: dict) -> str:
-    """실제 발행될 본문. 링크는 link_attachment 로 붙이므로 본문에는 짧은 안내만 넣는다."""
+def full_text(d: dict, link: bool | None = None) -> str:
+    """실제 발행될 본문. link 를 주면 그 값대로, 아니면 초안의 include_link 대로 하단 링크 줄을 붙인다."""
     text = d["text"].rstrip()
-    if d.get("include_link", True):
+    if (d.get("include_link", True) if link is None else link):
         text += _LINK_LINE
     return text
 
@@ -81,6 +115,17 @@ def validate(d: dict, published_texts: list[str]) -> list[str]:
             problems.append(f"금지 표현: {w}")
     if text.count("#") > 3:
         problems.append("해시태그 3개 초과")
+    rel = _RELATIVE_DATE_RE.findall(text)
+    if rel:
+        problems.append(f"상대 날짜 금지, 절대 날짜로 ({', '.join(dict.fromkeys(rel))}). 발행은 승인 뒤 며칠 지나서일 수 있음")
+    if d.get("deadline"):
+        dl = parse_deadline(d["deadline"])
+        if not dl:
+            problems.append("deadline 형식은 YYYY-MM-DD HH:MM (KST)")
+        elif dl < datetime.now(KST):
+            problems.append(f"deadline {d['deadline']} 이미 지남")
+    elif d.get("kind") == "info" and "마감" in text:
+        problems.append("마감을 다루는 정보형 초안은 deadline(가장 이른 마감, YYYY-MM-DD HH:MM)을 넣어야 함")
     norm = re.sub(r"\s+", "", text)[:60]
     if any(norm == re.sub(r"\s+", "", t)[:60] for t in published_texts):
         problems.append("이미 발행한 글과 시작이 같음")
@@ -106,9 +151,13 @@ def validate(d: dict, published_texts: list[str]) -> list[str]:
 
 def format_for_discord(d: dict) -> str:
     body = full_text(d)
+    meta = f"종류: {d.get('kind') or 'info'}"
+    if d.get("deadline"):
+        meta += f" | 마감: {d['deadline']}"
     return (
         f"📝 **초안 `{d['id']}`** — {d['topic']}\n"
         f"출처: <{d.get('source_url') or '-'}>\n"
+        f"{meta}\n"
         f"```\n{body}\n```\n"
         f"{config.EMOJI_APPROVE} 승인 → 다음 발행 시간에 올라감  |  {config.EMOJI_REJECT} 폐기"
     )
@@ -128,6 +177,8 @@ def parse_discord_message(content: str) -> dict | None:
         "id": m.group("id"),
         "topic": m.group("topic").strip(),
         "source_url": m.group("source_url"),
+        "kind": m.group("kind"),
+        "deadline": m.group("deadline"),
         "text": text,
         "include_link": include_link,
     }
@@ -258,7 +309,8 @@ def print_recent(limit: int = 100) -> None:
     for d in items:
         first = d["text"].strip().splitlines()[0] if d["text"].strip() else ""
         img = "🖼" if d.get("image_url") else "  "
-        print(f"[{_STATUS_LABEL.get(d['status'], d['status'])}] {img} {d['id']} {d['topic']} | {first}")
+        dl = f" 마감 {d['deadline']}" if d.get("deadline") else ""
+        print(f"[{_STATUS_LABEL.get(d['status'], d['status'])}] {img} {d['id']} ({d.get('kind') or '?'}{dl}) {d['topic']} | {first}")
 
 
 def render_draft(draft_id: str):

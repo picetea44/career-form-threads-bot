@@ -64,6 +64,7 @@ def test_linkareer_parse():
     html = '<script id="__NEXT_DATA__" type="application/json">' + json.dumps(
         {"props": {"pageProps": {"__APOLLO_STATE__": state}}}) + "</script>"
     items = parse_next_data(html, now=now)
-    assert [i.title for i in items] == ["[A사] 신입 채용"]
-    assert "D-3" in items[0].snippet and "신입" in items[0].tags
+    assert [i.title for i in items] == ["[A사] 신입 채용", "[B사] 인턴"]
+    assert "D-3" in items[0].snippet and "신입" in items[0].tags and "마감임박" in items[0].tags
+    assert "신규" in items[1].tags and "마감임박" not in items[1].tags
     assert items[0].url.endswith("/activity/1")

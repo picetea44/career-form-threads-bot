@@ -4,7 +4,8 @@
 "새로 뜬 공고"와 "마감 임박 공고" 두 가지 후보를 만든다.
 
 항목: 제목, 기관명, 마감 시각(epoch ms), 고용 형태(NEW/INTERN/...), 지역, 모집 인원(알 수 없으면 0), 스크랩 수.
-마감이 지난 공고는 뺀다. 마감이 가까우면 '마감임박', 목록 앞쪽(최근 등록)이면 '신규' 태그를 붙인다.
+마감이 지난 공고는 뺀다. 마감이 가까우면 '마감임박', 목록 앞쪽(최근 등록)이면 '신규', 제목이 공개채용이면 '공채' 태그를 붙인다.
+막 올라온 공채는 마감이 멀고 스크랩도 아직 적어서 점수가 낮게 나오므로 따로 가산한다 (2026-11-06 안랩 공채가 초안에서 빠진 일).
 """
 from __future__ import annotations
 
@@ -21,6 +22,10 @@ NEW_RANK = 20           # 최신순 상위 20개(1페이지)는 '신규'
 MAX_DAYS = 60           # 마감이 이보다 멀면 제외
 JOB_FILTERS = ["NEW", "INTERN"]
 PAGES = 2
+# 제목이 이 패턴이면 '공채'. 수시 채용 한 자리보다 찾는 사람이 훨씬 많다.
+OPEN_RECRUIT_RE = re.compile(r"공개\s*채용|공채|신입\s*사원\s*(?:공개\s*)?(?:채용|모집)|대졸\s*신입")
+OPEN_NEW_BONUS = 30     # '공채' 이면서 '신규' 인 공고의 점수 가산. 스크랩이 아직 적어도 상위권에 들게 한다.
+OPEN_BONUS = 15         # '신규' 가 떨어진 '공채'. 하루 이틀 밀렸어도 후보 앞쪽에 남긴다.
 JOB_TYPE_KO = {"NEW": "신입", "INTERN": "인턴", "EXPERIENCED": "경력", "ANY": "경력무관", "CONTRACT": "계약직"}
 
 
@@ -60,6 +65,12 @@ def parse_next_data(html: str, now: datetime | None = None, rank_offset: int = 0
             tags.append("마감임박")
         if rank < NEW_RANK:
             tags.append("신규")
+        is_open = bool(OPEN_RECRUIT_RE.search(title))
+        if is_open:
+            tags.append("공채")
+        score = max(0, SOON_DAYS - days_left) + min(scraps, 50)  # 마감 임박·스크랩 많을수록 높게
+        if is_open:
+            score += OPEN_NEW_BONUS if "신규" in tags else OPEN_BONUS
         parts = [org, f"마감 {close.strftime('%Y-%m-%d %H:%M')} (D-{days_left})", " ".join(kinds)]
         if regions:
             parts.append("/".join(regions))
@@ -73,7 +84,7 @@ def parse_next_data(html: str, now: datetime | None = None, rank_offset: int = 0
                 title=title,
                 url=f"https://linkareer.com/activity/{aid}",
                 snippet=" | ".join(p for p in parts if p),
-                score=max(0, SOON_DAYS - days_left) + min(scraps, 50),  # 마감 임박·스크랩 많을수록 높게
+                score=score,
                 tags=tags,
             )
         )

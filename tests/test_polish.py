@@ -68,3 +68,23 @@ def test_linkareer_parse():
     assert "D-3" in items[0].snippet and "신입" in items[0].tags and "마감임박" in items[0].tags
     assert "신규" in items[1].tags and "마감임박" not in items[1].tags
     assert items[0].url.endswith("/activity/1")
+
+
+def test_linkareer_open_recruit_gets_tag_and_bonus():
+    now = datetime(2026, 11, 6, 8, 0, tzinfo=timezone(timedelta(hours=9)))
+    def ms(days):
+        return int((now + timedelta(days=days)).timestamp() * 1000)
+    state = {
+        "Activity:1": {"title": "[안랩] 2026 신입/경력 공개채용 (연구소)", "organizationName": "안랩",
+                       "recruitCloseAt": ms(23), "jobTypes": ["NEW"], "scrapCount": 5},
+        "Activity:2": {"title": "[B사] 마케팅 인턴 모집", "organizationName": "B사",
+                       "recruitCloseAt": ms(23), "jobTypes": ["INTERN"], "scrapCount": 30},
+    }
+    html = '<script id="__NEXT_DATA__" type="application/json">' + json.dumps(
+        {"props": {"pageProps": {"__APOLLO_STATE__": state}}}) + "</script>"
+    fresh = {i.title[:4]: i for i in parse_next_data(html, now=now)}
+    assert "공채" in fresh["[안랩]"].tags and "공채" not in fresh["[B사]"].tags
+    assert fresh["[안랩]"].score > fresh["[B사]"].score        # 스크랩이 적어도 신규 공채가 앞선다
+    old = {i.title[:4]: i for i in parse_next_data(html, now=now, rank_offset=20)}
+    assert "신규" not in old["[안랩]"].tags and "공채" in old["[안랩]"].tags
+    assert 0 < old["[안랩]"].score - 5 < fresh["[안랩]"].score - 5  # 신규가 떨어지면 가산이 줄지만 남는다

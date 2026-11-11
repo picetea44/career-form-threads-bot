@@ -246,6 +246,24 @@ def test_register_approved_card(env):
     assert api.calls == []
 
 
+def test_register_caps_per_run_and_carries_over(env):
+    dc, api = env
+    companies = ["가나", "다라", "마바", "사아", "자차"]
+    msgs = [dc.add(format_card(live(id=f"2026-11-11-p{i}", company=name, link=f"https://example.com/{i}",
+                                    source_url=f"https://linkareer.com/activity/{i}"), CATALOG), human={"✅"}, ts=now_ts())
+            for i, name in enumerate(companies, 1)]
+    done = lambda: [m["id"] in {mid for mid, e in dc.reacted if e == config.EMOJI_PUBLISHED} for m in msgs]
+    postings.register()
+    assert [c["company"] for c in api.calls] == companies[:2]          # 오래된 카드부터 2건
+    assert done() == [True, True, False, False, False]                 # 나머지는 승인 상태 그대로
+    postings.register()
+    assert [c["company"] for c in api.calls] == companies[:4]
+    postings.register()
+    assert [c["company"] for c in api.calls] == companies and all(done())
+    postings.register()
+    assert len(api.calls) == 5                                          # 더 등록할 것이 없다
+
+
 def test_register_ignores_unapproved_and_discards_rejected(env):
     dc, api = env
     waiting = dc.add(format_card(live(), CATALOG), ts=now_ts())

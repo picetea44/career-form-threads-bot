@@ -399,7 +399,8 @@ def format_card(card: dict, catalog: Catalog) -> str:
         lines.append(f"링크: {card['link_note']}")
     if card.get("open_note"):
         lines.append(f"접수: {card['open_note']}")
-    when = f"{config.POSTINGS_REGISTER_SLOT} 등록됨 (그 밖의 시간에 누르면 다음 평일 09시). "
+    when = (f"{config.POSTINGS_REGISTER_SLOT} 등록됨 (그 밖의 시간에 누르면 다음 평일 09시, "
+            f"한 번에 {config.POSTINGS_REGISTER_PER_RUN}건씩 오래된 카드부터). ")
     if opens and opens > datetime.now(timezone.utc):
         when += f"접수 시작 전이라 푸시는 {kst_label(opens)} 에 나감"
     else:
@@ -795,7 +796,9 @@ def register(force: bool = False) -> None:
     api = CareerForm()
     catalog = Catalog.load(api)
     corrections = _corrections(messages, me)
-    counts = {"registered": 0, "discarded": 0, "waiting": 0, "held": 0, "failed": 0}
+    counts = {"registered": 0, "discarded": 0, "waiting": 0, "held": 0, "failed": 0, "deferred": 0}
+    limit = max(1, config.POSTINGS_REGISTER_PER_RUN)
+    sent = 0  # 이번 실행에서 새로 등록한(또는 DRY_RUN 으로 보여 준) 공고 수
     for card in sorted(cards, key=lambda c: c["message_id"]):  # 오래된 카드부터
         closes = parse_iso(card["closesAt"])
         if card["status"] == "rejecting":
@@ -814,7 +817,11 @@ def register(force: bool = False) -> None:
             else:
                 counts["waiting"] += 1
             continue
-        # 승인된 카드
+        # 승인된 카드. 실행당 상한을 채웠으면 건드리지 않고 다음 실행으로 넘긴다 (오래된 카드부터 나간다)
+        if sent >= limit:
+            counts["deferred"] += 1
+            print(f"다음 실행으로 넘김: {card['id']} {card['company']} (실행당 {limit}건)")
+            continue
         payload = payload_of(card)
         fix = corrections.get(card["message_id"])
         if fix:
@@ -834,6 +841,7 @@ def register(force: bool = False) -> None:
         label = catalog.label_line(payload["roles"])
         if config.dry_run():
             print(f"[DRY_RUN] 등록 생략: {card['id']} {json.dumps(payload, ensure_ascii=False)}")
+            sent += 1
             continue
         try:
             result, detail = _register_one(api, card, payload)
@@ -843,6 +851,7 @@ def register(force: bool = False) -> None:
             dc.react(card["message_id"], config.EMOJI_PUBLISHED)
             dc.reply(card["message_id"], f"{REGISTERED_PREFIX}{card['company']} | {label} | {detail}")
             counts["registered"] += 1
+            sent += 1
         elif result == "exists":
             dc.react(card["message_id"], config.EMOJI_PUBLISHED)
             dc.reply(card["message_id"], detail)
@@ -860,7 +869,7 @@ def register(force: bool = False) -> None:
             break  # 서버나 인증 문제면 나머지도 같은 결과다
         print(f"{result}: {card['id']} {card['company']} | {label} | {detail}")
     print(f"이번 실행: 등록 {counts['registered']}건, 폐기 {counts['discarded']}건, 승인 대기 {counts['waiting']}건, "
-          f"보류 {counts['held']}건, 실패 {counts['failed']}건")
+          f"보류 {counts['held']}건, 실패 {counts['failed']}건, 다음 실행으로 넘김 {counts['deferred']}건")
 
 
 _STATUS_LABEL = {"waiting": "대기", "approved": "승인됨(등록 대기)", "rejecting": "폐기 요청", "discarded": "폐기",

@@ -60,6 +60,9 @@ POSTINGS_CANDIDATE_HOURS = (10, 16)
 POSTINGS_REGISTER_FROM_HOUR = int(os.getenv("POSTINGS_REGISTER_FROM_HOUR", "9"))
 POSTINGS_REGISTER_TO_HOUR = int(os.getenv("POSTINGS_REGISTER_TO_HOUR", "21"))
 # 카드에 적는 등록 실행 시각. 등록 루틴의 cron(routines/postings_register.md)을 바꾸면 같이 고친다.
+# 한 번의 등록 실행에서 새로 등록하는 공고 수. 넘는 승인 카드는 그대로 두고 다음 실행(1시간 뒤)이 이어서 등록한다.
+# 등록 직후 푸시가 나가므로 구독자에게 알림이 한꺼번에 몰리지 않게 한다
+POSTINGS_REGISTER_PER_RUN = int(os.getenv("POSTINGS_REGISTER_PER_RUN", "2"))
 POSTINGS_REGISTER_SLOT = "평일 09~21시 매시 7분쯤"
 # 접수 시작이 아직 안 된 공고는 서버가 접수 시작 시각에 푸시를 보낸다. 그 시각이 이 범위(KST 시) 밖이면 아침으로 옮긴다.
 POSTINGS_PUSH_FROM_HOUR = 9

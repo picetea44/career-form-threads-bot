@@ -35,6 +35,7 @@ CATEGORIES_SNAPSHOT = Path(__file__).with_name("job_categories_v1.json")
 JOB_FILTERS = ["NEW", "INTERN", "EXPERIENCED"]
 MAX_PAGES = 15
 MAX_COMPANY = 80
+MAX_LEVEL = 20  # company 뒤 괄호에 넣는 지원 대상 표기 ("신입", "경력 2년차~")
 MAX_LINK = 1024
 OPEN_MARK = "[공채] "
 API_PATH = "/api/v1/notifications/admin/postings"
@@ -331,6 +332,11 @@ def clean_company(name: str) -> str:
     return clean(re.sub(r"\(주\)|㈜|주식회사|\(유\)", " ", name or ""))
 
 
+def company_with_level(company: str, level: str) -> str:
+    """푸시에 보이는 회사 이름. 지원 대상이 있으면 "에이피알 (경력 2년차~)" 처럼 뒤에 붙인다."""
+    return f"{company} ({level})" if level else company
+
+
 def same_posting(company: str, closes: datetime | None, other: dict) -> bool:
     """회사가 같고 마감이 하루 안으로 같으면 같은 공고로 본다. other 는 {"company", "closesAt"}."""
     a, b = norm_company(company), norm_company(other.get("company", ""))
@@ -602,11 +608,17 @@ def build_cards(data: dict, picks: dict, catalog: Catalog, cards: list[dict], no
             problems.append(f"{url}: 이미 고른(또는 이미 카드로 올린) 공고")
             continue
         picked_urls.add(url)
-        company = clean(p.get("company") or c["company"])
+        base = clean(p.get("company") or c["company"])
+        # 지원 대상: picks 의 level 이 먼저, 없으면 링커리어의 고용 형태(신입·인턴·경력)
+        level = clean(p["level"]) if isinstance(p.get("level"), str) else "·".join(c.get("job_types") or [])
+        if len(level) > MAX_LEVEL or re.search(r"[()（）]", level):
+            problems.append(f"{base} ({url}): level 은 괄호 없이 {MAX_LEVEL}자까지 (예: 신입, 경력 2년차~)")
+            level = ""
+        company = company_with_level(base, level)
         roles = list(dict.fromkeys(str(r).strip() for r in (p.get("roles") or []) if str(r).strip()))
         name = f"{company} ({url})"
-        if not company or len(company) > MAX_COMPANY:
-            problems.append(f"{name}: company 는 1~{MAX_COMPANY}자")
+        if not base or len(company) > MAX_COMPANY:
+            problems.append(f"{name}: company 는 지원 대상 표기까지 1~{MAX_COMPANY}자")
         if not roles:
             problems.append(f"{name}: roles 가 비어 있음")
         if catalog.unknown(roles):

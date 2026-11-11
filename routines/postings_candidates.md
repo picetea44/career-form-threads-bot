@@ -22,17 +22,20 @@
    - 여러 직무를 뽑는 공채는 해당하는 코드를 모두 넣는다. 전 직군을 뽑는 그룹 공채만 23개 전부를 넣는다(카드에 "전체 직무"로 보인다). 근거 없이 넓게 잡지 않는다. 직무를 고른 구독자에게는 그 직무의 공고만 가야 한다.
    - 표에 딱 맞는 이름이 없으면 가장 가까운 것 하나를 고른다(MD와 상품기획은 `PLANNING.SERVICE`, 고객 상담과 매장 영업은 `SALES.SALES`, 공정과 설비와 생산 기능직은 `RND.PRODUCTION`, 일반 사무와 총무는 `BUSINESS.LEGAL`). 그래도 가까운 것이 없으면 5단계대로 `skip`.
 7. `data/postings/picks.json` 을 쓴다. `company` 는 법인 표기((주), 주식회사)를 뺀 이름이고, 그룹 공채는 실제로 뽑는 계열사 이름이다. 생략하면 링커리어의 기관명이 들어간다.
+   - `level` 은 지원 대상이다. 코드가 회사 이름 뒤에 괄호로 붙여 `에이피알 (경력 2년차~)` 처럼 등록하고, 구독자는 푸시에서 이 이름을 본다. `신입`, `인턴`, `경력`, `신입·경력`, `경력 2년차~`, `경력 3~7년` 처럼 20자 안으로, 괄호 없이 쓴다. `company` 에 직접 괄호를 붙이지 않는다.
+   - 연차는 `text` 나 공고 원문에 숫자로 적혀 있을 때만 쓴다. 안 보이면 `경력` 까지만 쓴다. 짐작해서 연차를 적지 않는다.
+   - `level` 을 생략하면 후보의 `job_types`(링커리어의 신입·인턴·경력 구분)가 그대로 붙는다. 원문과 다르면(목록에는 신입인데 원문은 경력만 뽑는 경우) `level` 을 적어 바로잡는다.
    ```json
    {
      "picks": [
-       {"source_url": "https://linkareer.com/activity/000000", "company": "삼성바이오로직스", "roles": ["RND.RND", "RND.PRODUCTION"], "reason": "공채"}
+       {"source_url": "https://linkareer.com/activity/000000", "company": "삼성바이오로직스", "level": "신입", "roles": ["RND.RND", "RND.PRODUCTION"], "reason": "공채"}
      ],
      "skip": [
        {"source_url": "https://linkareer.com/activity/111111", "reason": "분류에 맞는 직무 없음 (방사선사)"}
      ]
    }
    ```
-8. `python3 -m bot postings validate --show` 를 실행한다. ✗ 가 있으면 picks.json 을 고치고 다시 실행한다. 출력된 카드 본문에서 회사 이름과 직무가 공고와 맞는지 한 번 더 본다.
+8. `python3 -m bot postings validate --show` 를 실행한다. ✗ 가 있으면 picks.json 을 고치고 다시 실행한다. 출력된 카드 본문에서 회사 이름, 괄호 안 지원 대상, 직무가 공고와 맞는지 한 번 더 본다.
 9. `python3 -m bot postings notify` 로 Discord 에 보낸다. 고른 공고가 없으면 아무것도 보내지 않는다.
 
 주의:

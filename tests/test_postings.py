@@ -423,7 +423,26 @@ def test_build_cards_validates_roles_quota_and_numbering():
     existing = [{**card(id="2026-11-11-p4"), "status": "waiting", "source_url": "https://linkareer.com/activity/77"}]
     built, problems = build_cards(data, {"picks": [{"source_url": rows[0]["source_url"], "roles": ["IT.QA"], "company": "회사일"}]},
                                   CATALOG, existing, NOW)
-    assert problems == [] and built[0]["id"] == "2026-11-11-p5" and built[0]["company"] == "회사일"
+    assert problems == [] and built[0]["id"] == "2026-11-11-p5" and built[0]["company"] == "회사일 (신입)"
+
+
+def test_build_cards_appends_level_to_company():
+    url = "https://linkareer.com/activity/1"
+    data = data_for(raw("1", "(주)에이피알", "백엔드 개발자", job_types=["신입", "경력"]))
+
+    def company(**pick):
+        built, problems = build_cards(data, {"picks": [{"source_url": url, "roles": ["IT.BACKEND"], **pick}]}, CATALOG, [], NOW)
+        return (built[0]["company"] if built else None), problems
+
+    assert company(company="에이피알", level="경력 2년차~") == ("에이피알 (경력 2년차~)", [])
+    assert company(company="에이피알") == ("에이피알 (신입·경력)", [])       # level 이 없으면 링커리어 고용 형태
+    assert company(company="에이피알", level="") == ("에이피알", [])          # 빈 문자열이면 붙이지 않는다
+    _, problems = company(company="에이피알", level="경력 (2년차)")
+    assert any("level" in p for p in problems)
+    _, problems = company(company="가" * 78, level="신입")
+    assert any("company" in p for p in problems)
+    # 표기가 붙어도 같은 회사로 본다 (중복 판정)
+    assert same_posting("에이피알", NOW, {"company": "에이피알 (경력 2년차~)", "closesAt": postings.to_iso(NOW)})
 
 
 def test_build_cards_same_batch_duplicate_link_uses_linkareer():

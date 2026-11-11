@@ -29,6 +29,16 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("id")
     sub.add_parser("recent", help="Discord 에 올라간 최근 초안과 상태 (중복 주제 확인용)")
     sub.add_parser("status", help="초안·발행 현황")
+    po = sub.add_parser("postings", help="채용 공고 등록 자동화 (링커리어 → Discord 승인 → 백엔드 등록)")
+    posub = po.add_subparsers(dest="pcmd", required=True)
+    pc = posub.add_parser("collect", help="새 공고 후보 수집 → data/postings/candidates.json")
+    pc.add_argument("--since-hours", type=float, help="직전 실행 대신 최근 N시간을 본다")
+    pv = posub.add_parser("validate", help="data/postings/picks.json 검증")
+    pv.add_argument("--show", action="store_true", help="Discord 에 올라갈 카드 본문도 출력")
+    posub.add_parser("notify", help="고른 공고를 Discord 승인 카드로 전송")
+    pr = posub.add_parser("register", help="Discord 에서 승인된 카드를 백엔드에 등록")
+    pr.add_argument("--force", action="store_true", help="등록 시간대(평일 낮) 밖에서도 실행")
+    posub.add_parser("recent", help="Discord 의 공고 카드와 상태")
 
     args = p.parse_args(argv)
     if args.cmd == "collect":
@@ -74,3 +84,16 @@ def main(argv: list[str] | None = None) -> None:
         from .drafts import print_status
 
         print_status()
+    elif args.cmd == "postings":
+        from . import postings
+
+        if args.pcmd == "collect":
+            postings.collect_candidates(args.since_hours)
+        elif args.pcmd == "validate":
+            sys.exit(0 if postings.validate_picks(args.show) else 1)
+        elif args.pcmd == "notify":
+            postings.notify()
+        elif args.pcmd == "register":
+            postings.register(args.force)
+        elif args.pcmd == "recent":
+            postings.print_recent()

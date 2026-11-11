@@ -44,6 +44,27 @@ EMOJI_ERROR = "⚠️"
 
 TOKEN_WARN_AFTER_DAYS = 50  # Threads 장기 토큰은 60일 만료
 
+# ---------- 채용 공고 등록 (bot/postings.py) ----------
+POSTINGS_DIR = DATA_DIR / "postings"
+# 공채가 아닌 공고는 하루 이 수까지만 후보로 올린다. 공채는 상한이 없다.
+POSTINGS_NONOPEN_PER_DAY = int(os.getenv("POSTINGS_NONOPEN_PER_DAY", "5"))
+# 오전 실행이 하루치를 다 쓰지 않게, 13시 전 실행은 이 수까지만.
+POSTINGS_NONOPEN_MORNING = int(os.getenv("POSTINGS_NONOPEN_MORNING", "3"))
+# 승인도 폐기도 안 된 후보는 올린 뒤 이 일수가 지나면 폐기한다.
+POSTINGS_STALE_DAYS = int(os.getenv("POSTINGS_STALE_DAYS", "3"))
+# 공채는 이 일수 안에 올라온 것 중 아직 카드가 없는 것을 모두 후보로 본다 (주말분, 실행이 빠진 날 보충).
+POSTINGS_OPEN_LOOKBACK_DAYS = int(os.getenv("POSTINGS_OPEN_LOOKBACK_DAYS", "3"))
+# 후보를 올리는 시각(KST 시). 직전 실행 이후 새로 올라온 공고만 본다.
+POSTINGS_CANDIDATE_HOURS = (10, 16)
+# 등록(=푸시 발송)을 허용하는 시간대: 평일 이 시(KST)부터 이 시까지. 등록하면 1분 안에 푸시가 나가므로 밤과 주말은 막는다.
+POSTINGS_REGISTER_FROM_HOUR = int(os.getenv("POSTINGS_REGISTER_FROM_HOUR", "9"))
+POSTINGS_REGISTER_TO_HOUR = int(os.getenv("POSTINGS_REGISTER_TO_HOUR", "21"))
+# 카드에 적는 등록 실행 시각. 등록 루틴의 cron(routines/postings_register.md)을 바꾸면 같이 고친다.
+POSTINGS_REGISTER_SLOT = "평일 09~21시 매시 7분쯤"
+# 접수 시작이 아직 안 된 공고는 서버가 접수 시작 시각에 푸시를 보낸다. 그 시각이 이 범위(KST 시) 밖이면 아침으로 옮긴다.
+POSTINGS_PUSH_FROM_HOUR = 9
+POSTINGS_PUSH_TO_HOUR = 21
+
 
 def env(name: str, default: str | None = None, required: bool = False) -> str:
     value = os.getenv(name, default)

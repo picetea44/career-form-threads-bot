@@ -14,6 +14,46 @@
 - 이미지: 초안의 `image` 스펙을 렌더해 Discord 메시지에 첨부한다. 발행 때는 그 첨부 URL 을 Threads `image_url` 로 넘긴다 (Discord CDN 의 서명 URL 은 조회 시점 기준 약 24시간 유효, 발행 루틴은 매번 새로 조회하므로 문제없음). 이미지 글에는 `link_attachment` 를 못 붙이므로 링크는 본문 하단 줄로 노출된다.
 - 상태의 원본은 **Discord** 다. 클라우드 루틴은 main 에 push 할 수 없으므로 `data/` 는 실행 중 임시 저장소이고, 발행 루틴은 Discord 메시지 본문을 파싱해 올린다. 리액션 뜻: ✅ 승인, ❌ 폐기, 🚀 발행됨, 🗑️ 폐기 처리됨, ⚠️ 발행 오류.
 
+## 채용 공고 등록 자동화 (2026-11-11 추가)
+
+CareerForm 확장의 공고 알림에 올릴 채용 공고를 같은 방식으로 자동화한다. Threads 초안과는 채널도 루틴도 따로다.
+
+```
+링커리어 신규 공고 수집 → Claude 가 선별·직무 분류 → Discord 공고 채널에 카드 → 사람이 ✅ → 백엔드 공고 등록 API → 구독자 푸시
+```
+
+- 후보: 평일 10:07, 16:07 KST 클라우드 루틴 (`routines/postings_candidates.md`). 직전 실행 이후 링커리어에 올라온 신입·인턴·경력 공고에서 **공채는 전부**, 그 밖은 이름 아는 곳 위주로 **하루 5건**(`POSTINGS_NONOPEN_PER_DAY`, 오전 실행은 3건)까지 고른다. 주말에는 돌지 않고 월요일 오전 실행이 주말분을 함께 본다. 공채는 최근 3일 안에 올라온 것 중 카드가 없는 것을 매번 다시 확인한다
+- 카드: 공고 1건당 메시지 1개. 요약과 함께 백엔드에 보낼 JSON(`company`, `roles`, `link`, `opensAt`, `closesAt`)이 그대로 들어가고, 승인하면 언제 등록되는지 적혀 있다
+- 승인: ✅ 등록 / ❌ 폐기. 직무가 틀렸으면 카드에 `직무: 백엔드, 프론트엔드` 처럼 **답글**을 달고 ✅ 를 누른다(코드, 소분류 이름, 대분류 이름, `전체` 를 쉼표로 구분. 가장 최근 답글이 적용된다)
+- 등록: 평일 09~21시 KST 매시 7분 클라우드 루틴 (`routines/postings_register.md`, 판단이 없으므로 Haiku). `POST /api/v1/notifications/admin/postings`. 접수 중인 공고는 등록 후 1분 안에 푸시가 나가므로 코드가 평일 낮이 아니면 아무것도 하지 않는다. 등록되면 🚀 와 "등록 완료" 답글(푸시 예약 건수)이 달린다
+- 링크: 기업 지원 페이지 주소를 먼저 쓴다. 백엔드는 `link` 가 유일해야 하고 마감된 공고도 주소를 계속 차지하므로, 주소가 없거나 이미 등록된 다른 공고와 같으면 공고마다 고유한 링커리어 주소로 바꾸고 카드에 적는다. 같은 공고가 이미 등록돼 있으면 후보에서 뺀다. 등록 때 409 가 나도 같은 규칙으로 한 번 더 시도한다
+- 접수 시작 전 공고: 서버가 `opensAt` 에 푸시를 보낸다. 링커리어의 접수 시작은 00:00 인 값이 많아, 밤 시각이면 그날 09:00 KST 로 옮겨 등록하고 카드에 적는다
+- 자동 폐기: 3일(`POSTINGS_STALE_DAYS`) 동안 ✅/❌ 가 없는 카드와 마감이 지난 카드는 등록 루틴이 🗑️ 로 폐기한다. 승인된 카드는 날짜와 무관하게 등록한다
+- 서버 오류(401, 5xx, 연결 실패): 카드는 승인 상태로 두고 다음 시간에 다시 시도하며, 채널에 "⚠️ 공고 등록 서버 오류" 를 하루 한 번만 남긴다. 400 은 ⚠️ 와 이유 답글
+- 수정 API 가 없어 잘못 등록한 공고는 관리 화면(`/notifications/`)에서 지운다. 이미 나간 푸시는 되돌릴 수 없다
+
+```bash
+.venv/bin/python -m bot postings collect            # 후보 수집 → data/postings/candidates.json
+.venv/bin/python -m bot postings validate --show    # data/postings/picks.json 검증 + 카드 미리보기
+.venv/bin/python -m bot postings notify             # Discord 공고 채널로 전송
+.venv/bin/python -m bot postings recent             # 카드와 상태
+.venv/bin/python -m bot postings register           # 승인된 카드 등록 (평일 낮에만, --force 로 무시)
+DRY_RUN=true .venv/bin/python -m bot postings register   # 등록 요청 본문만 출력
+```
+
+설정 (클라우드 환경에 추가)
+1. Discord 서버에 공고용 채널을 만들고 봇이 볼 수 있게 한다 → 채널 ID 를 `DISCORD_POSTINGS_CHANNEL_ID` 에.
+2. `CAREERFORM_API_BASE`(백엔드 주소, https), `CAREERFORM_ADMIN_PASSWORD`(관리 화면 공용 비밀번호). 비밀번호는 코드나 로그에 남기지 않는다.
+3. 네트워크 허용 목록에 `linkareer.com` 과 백엔드 도메인 추가.
+4. 루틴 두 개 등록. cron 은 UTC 기준이다.
+
+| 이름 | 시간 (KST) | cron (UTC) | 모델 | 지침 |
+|---|---|---|---|---|
+| CareerForm 공고 후보 | 평일 10:07, 16:07 | `7 1,7 * * 1-5` | 초안 루틴과 같게 | `routines/postings_candidates.md` |
+| CareerForm 공고 등록 | 평일 09:07~21:07 매시 | `7 0-12 * * 1-5` | Haiku | `routines/postings_register.md` |
+
+등록 시각을 바꾸면 `bot/config.py` 의 `POSTINGS_REGISTER_SLOT`(카드 안내 문구)과 `POSTINGS_REGISTER_FROM_HOUR`, `POSTINGS_REGISTER_TO_HOUR` 도 같이 고친다. 직무 분류는 서버의 `/api/v1/notifications/job-categories` 를 읽고, 못 읽으면 `bot/job_categories_v1.json`(백엔드 v1 사본)을 쓴다. 백엔드가 직무를 추가하면 `routines/postings_candidates.md` 의 표와 이 사본을 갱신한다.
+
 ## 구조
 
 | 경로 | 역할 |
@@ -27,6 +67,8 @@
 | `bot/drafts.py` | 초안 형식(`kind`, `deadline`), 검증(500자·링크·금칙어·중복·상대 날짜 금지·이미지 스펙), Discord 전송, Discord 메시지 → 초안 복원 |
 | `bot/images.py` | 초안 이미지 렌더 (quote/list/chat/screenshot 템플릿, 1080×1350 JPEG). 폰트는 `assets/fonts/` Pretendard(OFL), 제품 스크린샷은 `assets/screenshots/` |
 | `bot/publish.py` | 오래된 초안 자동 폐기 → Discord 에서 ✅ 받은 초안을 읽어 Threads 발행 → 🚀 표시 + permalink 답글. 본문 링크 하루 1건 정책 |
+| `bot/postings.py` | 채용 공고 등록: 링커리어 상세 수집, 링크 선택과 중복 처리, 승인 카드 형식과 복원, 직무 답글 정정, 백엔드 등록 |
+| `bot/careerform_api.py` | CareerForm 백엔드 공고 알림 API 래퍼 (직무 분류, 등록 목록, 등록) |
 | `bot/threads_api.py`, `bot/discord_api.py` | API 래퍼 |
 | `routines/` | 클라우드 루틴에 넣는 프롬프트 원문 |
 | `scripts/refresh_token.py` | Threads 토큰 갱신 (60일 만료) |

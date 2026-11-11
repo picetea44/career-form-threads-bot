@@ -59,8 +59,25 @@ class Discord:
             json={"content": content, "message_reference": {"message_id": message_id}},
         )
 
-    def messages(self, limit: int = 100) -> list[dict]:
-        return self._req("GET", f"/channels/{self.channel_id}/messages", params={"limit": limit})
+    def messages(self, limit: int = 100, before: str | None = None) -> list[dict]:
+        params = {"limit": limit}
+        if before:
+            params["before"] = before
+        return self._req("GET", f"/channels/{self.channel_id}/messages", params=params)
+
+    def history(self, max_messages: int = 400) -> list[dict]:
+        """채널의 최근 메시지를 max_messages 개까지 (최신순). 한 번에 100개씩 이어서 읽는다."""
+        out: list[dict] = []
+        before = None
+        while len(out) < max_messages:
+            page = self.messages(min(100, max_messages - len(out)), before=before)
+            if not page:
+                break
+            out += page
+            before = page[-1]["id"]
+            if len(page) < 100:
+                break
+        return out
 
     def react(self, message_id: str, emoji: str) -> None:
         self._req("PUT", f"/channels/{self.channel_id}/messages/{message_id}/reactions/{quote(emoji)}/@me")

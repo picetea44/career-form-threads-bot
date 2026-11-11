@@ -140,6 +140,8 @@ DRY_RUN=true .venv/bin/python -m bot publish   # Threads 발행만 생략하고 
 | CareerForm Threads 초안 작성 | 매일 07:30 | https://claude.ai/code/routines/trig_01433kjazaXJs23BJjH2rQWW |
 | CareerForm Threads 발행 | 매일 08:30, 12:30, 18:30, 22:30 | https://claude.ai/code/routines/trig_0118vpT33tivohj2EbwkxCpe |
 | CareerForm Threads 발행 (저녁) | 비활성 (발행 루틴 하나로 합침) | https://claude.ai/code/routines/trig_01Lo288Yaftod9VBUwdrJ9cN |
+| CareerForm 공고 후보 (2026-11-11 등록) | 평일 10:07, 16:07 | https://claude.ai/code/routines/trig_018v5Evo2DREtUsEYJYa5NM4 |
+| CareerForm 공고 등록 (2026-11-11 등록) | 평일 09:07~21:07 매시 | https://claude.ai/code/routines/trig_0121q2hScfraLBaAGzDbCf6T |
 
 지침 원문은 `routines/*.md` 이고, 바꾸면 루틴 페이지의 **지침 편집** 에 다시 붙여넣어야 한다.
 설정이 끝나면 초안 루틴 페이지에서 **지금 실행** 으로 한 번 돌려 Discord 에 초안이 오는지 확인한다. 첫 테스트는 `DRY_RUN=true` 로 두면 Discord 승인 흐름까지만 돌고 Threads 에는 올라가지 않는다. 확인 후 `false` 로 바꾼다.
